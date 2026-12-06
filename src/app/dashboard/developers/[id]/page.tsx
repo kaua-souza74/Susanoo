@@ -41,7 +41,7 @@ export default function DeveloperProfilePage({ params }: { params: Promise<{ id:
                     // 2. Busca projetos reais vinculados ao desenvolvedor
                     const { data: projs } = await supabase
                         .from('projects')
-                        .select('id,name,cover_url')
+                        .select('id,name,cover_url,category')
                         .eq('developer_id', resolvedParams.id)
                         .eq('show_in_gallery', true);
                     setDevProjects(projs || []);
