@@ -109,7 +109,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
         
         {showRing && isFocused && (
           <motion.span 
-            className="absolute inset-0 rounded-md pointer-events-none ring-2 ring-offset-0 ring-violet-500/30"
+            className="absolute inset-0 rounded-md pointer-events-none ring-2 ring-offset-0 ring-accent/30"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -119,7 +119,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
 
         {props.onChange && (
           <div 
-            className="absolute bottom-2 right-2 opacity-0 w-2 h-2 bg-violet-500 rounded-full"
+            className="absolute bottom-2 right-2 opacity-0 w-2 h-2 bg-accent rounded-full"
             style={{
               animation: 'none',
             }}
@@ -290,7 +290,7 @@ export function AnimatedAIChat() {
     return (
         <div className="flex flex-col w-full items-center justify-center bg-transparent p-6 relative overflow-hidden">
             <div className="absolute inset-0 w-full h-full overflow-hidden">
-                <div className="absolute top-0 left-1/4 w-96 h-96 bg-violet-500/10 rounded-full mix-blend-normal filter blur-[128px] animate-pulse" />
+                <div className="absolute top-0 left-1/4 w-96 h-96 bg-accent/10 rounded-full mix-blend-normal filter blur-[128px] animate-pulse" />
                 <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-indigo-500/10 rounded-full mix-blend-normal filter blur-[128px] animate-pulse delay-700" />
                 <div className="absolute top-1/4 right-1/3 w-64 h-64 bg-fuchsia-500/10 rounded-full mix-blend-normal filter blur-[96px] animate-pulse delay-1000" />
             </div>
@@ -319,7 +319,7 @@ export function AnimatedAIChat() {
                             />
                         </motion.div>
                         <motion.p 
-                            className="text-sm text-foreground/40"
+                            className="text-sm text-foreground/55"
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             transition={{ delay: 0.3 }}
@@ -363,7 +363,7 @@ export function AnimatedAIChat() {
                                                     {suggestion.icon}
                                                 </div>
                                                 <div className="font-medium">{suggestion.label}</div>
-                                                <div className="text-foreground/40 text-xs ml-1">
+                                                <div className="text-foreground/55 text-xs ml-1">
                                                     {suggestion.prefix}
                                                 </div>
                                             </motion.div>
@@ -422,7 +422,7 @@ export function AnimatedAIChat() {
                                             <span>{file}</span>
                                             <button 
                                                 onClick={() => removeAttachment(index)}
-                                                className="text-foreground/40 hover:text-foreground transition-colors"
+                                                className="text-foreground/55 hover:text-foreground transition-colors"
                                             >
                                                 <XIcon className="w-3 h-3" />
                                             </button>
@@ -439,7 +439,7 @@ export function AnimatedAIChat() {
                                     onClick={handleAttachFile}
                                     whileHover={{ scale: 1.05 }}
                                     whileTap={{ scale: 0.94 }}
-                                    className="p-2 text-foreground/40 hover:text-foreground/90 rounded-lg transition-colors relative group cursor-pointer"
+                                    className="p-2 text-foreground/55 hover:text-foreground/90 rounded-lg transition-colors relative group cursor-pointer"
                                 >
                                     <Paperclip className="w-4 h-4" />
                                     <motion.span
@@ -457,7 +457,7 @@ export function AnimatedAIChat() {
                                     whileHover={{ scale: 1.05 }}
                                     whileTap={{ scale: 0.94 }}
                                     className={cn(
-                                        "p-2 text-foreground/40 hover:text-foreground/90 rounded-lg transition-colors relative group cursor-pointer",
+                                        "p-2 text-foreground/55 hover:text-foreground/90 rounded-lg transition-colors relative group cursor-pointer",
                                         showCommandPalette && "bg-foreground/10 text-foreground"
                                     )}
                                 >
@@ -480,7 +480,7 @@ export function AnimatedAIChat() {
                                     "flex items-center gap-2",
                                     value.trim()
                                         ? "bg-accent text-white shadow-lg shadow-accent/10"
-                                        : "bg-foreground/5 text-foreground/40"
+                                        : "bg-foreground/5 text-foreground/55"
                                 )}
                             >
                                 {isTyping ? (
@@ -536,7 +536,7 @@ export function AnimatedAIChat() {
 
             {inputFocused && (
                 <motion.div 
-                    className="fixed w-[50rem] h-[50rem] rounded-full pointer-events-none z-0 opacity-[0.02] bg-gradient-to-r from-violet-500 via-fuchsia-500 to-indigo-500 blur-[96px]"
+                    className="fixed w-[50rem] h-[50rem] rounded-full pointer-events-none z-0 opacity-[0.02] bg-gradient-to-r from-accent via-fuchsia-500 to-indigo-500 blur-[96px]"
                     animate={{
                         x: mousePosition.x - 400,
                         y: mousePosition.y - 400,

@@ -275,13 +275,13 @@ export function MercadoPagoCardBrick({
         <div className="relative min-h-72 overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#0d0b12] p-4 sm:p-6">
           {!isReady ? (
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#0d0b12]">
-              <span className="h-6 w-6 animate-spin rounded-full border-2 border-violet-300/20 border-t-violet-300" />
+              <span className="h-6 w-6 animate-spin rounded-full border-2 border-accent/20 border-t-accent" />
             </div>
           ) : null}
           {isSubmitting ? (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#0d0b12]/85 backdrop-blur-sm">
               <div className="text-center">
-                <span className="mx-auto block h-7 w-7 animate-spin rounded-full border-2 border-violet-300/20 border-t-violet-300" />
+                <span className="mx-auto block h-7 w-7 animate-spin rounded-full border-2 border-accent/20 border-t-accent" />
                 <p className="mt-3 text-xs font-bold text-white/55">
                   Processando com segurança…
                 </p>
@@ -325,7 +325,7 @@ export function MercadoPagoCardBrick({
         </div>
 
         <aside className="rounded-[1.75rem] border border-white/8 bg-white/[0.025] p-5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-400/10 text-violet-300">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent">
             <CreditCard className="h-5 w-5" />
           </div>
           <p className="mt-4 text-sm font-black">Pagamento protegido</p>
@@ -347,7 +347,7 @@ export function MercadoPagoCardBrick({
         <button
           type="button"
           onClick={handleExplicitRetry}
-          className="mt-4 inline-flex items-center gap-2 rounded-xl border border-violet-300/20 bg-violet-400/10 px-4 py-3 text-sm font-black text-violet-100 transition hover:border-violet-300/35 hover:bg-violet-400/15"
+          className="mt-4 inline-flex items-center gap-2 rounded-xl border border-accent/20 bg-accent/10 px-4 py-3 text-sm font-black text-accent-foreground transition hover:border-accent/35 hover:bg-accent/15"
         >
           <RotateCcw className="h-4 w-4" />
           Tentar novamente
@@ -355,7 +355,7 @@ export function MercadoPagoCardBrick({
       ) : null}
 
       {submitMessage ? (
-        <p role="status" className="mt-4 rounded-xl border border-violet-400/15 bg-violet-400/8 px-4 py-3 text-sm font-medium text-violet-100/80">
+        <p role="status" className="mt-4 rounded-xl border border-accent/15 bg-accent/8 px-4 py-3 text-sm font-medium text-accent-foreground/80">
           {submitMessage}
         </p>
       ) : null}
@@ -370,7 +370,7 @@ function BrickCardResult({
 }) {
   return (
     <div className="mt-5 flex items-start gap-4 rounded-[1.75rem] border border-white/10 bg-white/[0.025] p-5 sm:p-6">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-400/10 text-violet-300">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
         <CheckCircle2 className="h-5 w-5" />
       </div>
       <div>

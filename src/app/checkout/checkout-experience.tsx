@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import { ProgressiveImage } from "@/components/ui/progressive-image";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -37,6 +37,9 @@ type CheckoutService = {
 };
 
 const POLLING_INTERVAL_MS = 15_000;
+const READ_ONLY_DEVELOPMENT =
+  process.env.NODE_ENV === "development" &&
+  process.env.NEXT_PUBLIC_SUSANOO_DEV_READ_ONLY === "true";
 
 export function CheckoutExperience({
   service,
@@ -53,7 +56,7 @@ export function CheckoutExperience({
   const [copied, setCopied] = useState(false);
   const checkoutSessionIdRef = useRef<string | null>(null);
   const activeOrderId = order?.orderId ?? null;
-  const shouldMonitorOrder = order?.status === "pending";
+  const shouldMonitorOrder = !READ_ONLY_DEVELOPMENT && order?.status === "pending";
 
   useEffect(() => {
     if (!activeOrderId || !shouldMonitorOrder) return;
@@ -104,6 +107,11 @@ export function CheckoutExperience({
   async function handleSubmit() {
     setMessage(null);
     setCopied(false);
+
+    if (READ_ONLY_DEVELOPMENT) {
+      setMessage("Pagamentos estão desativados no desenvolvimento somente leitura.");
+      return;
+    }
 
     if (paymentMethod === "card") {
       setMessage(
@@ -180,7 +188,7 @@ export function CheckoutExperience({
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#07060a] text-white">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_0%,rgba(124,58,237,0.14),transparent_38%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_0%,color-mix(in_srgb,var(--accent)_14%,transparent),transparent_38%)]" />
 
       <div className="relative mx-auto flex min-h-screen w-full max-w-7xl flex-col px-5 py-6 sm:px-8 lg:px-12">
         <header className="flex items-center justify-between border-b border-white/8 pb-5">
@@ -207,10 +215,12 @@ export function CheckoutExperience({
                 formattedPrice={service.formattedPrice}
                 onCopy={copyPixCode}
                 order={order}
+                readOnlyDevelopment={READ_ONLY_DEVELOPMENT}
               />
             ) : (
               <>
                 <PaymentSelection
+                  disabled={READ_ONLY_DEVELOPMENT}
                   paymentMethod={paymentMethod}
                   setPaymentMethod={(method) => {
                     setPaymentMethod(method);
@@ -218,7 +228,7 @@ export function CheckoutExperience({
                     if (method !== "card") setCardStatus(null);
                   }}
                 />
-                {paymentMethod === "card" ? (
+                {paymentMethod === "card" && !READ_ONLY_DEVELOPMENT ? (
                   <MercadoPagoCardBrick
                     amountInCents={service.amountInCents}
                     diagnosticsEnabled={brickDiagnosticsEnabled}
@@ -245,6 +255,7 @@ export function CheckoutExperience({
             cardStatus={cardStatus}
             paymentMethod={paymentMethod}
             service={service}
+            readOnlyDevelopment={READ_ONLY_DEVELOPMENT}
           />
         </div>
       </div>
@@ -253,16 +264,18 @@ export function CheckoutExperience({
 }
 
 function PaymentSelection({
+  disabled,
   paymentMethod,
   setPaymentMethod,
 }: {
+  disabled: boolean;
   paymentMethod: PaymentMethod;
   setPaymentMethod: (method: PaymentMethod) => void;
 }) {
   return (
     <>
       <div className="mb-9">
-        <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-violet-400/15 bg-violet-400/8 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-violet-300">
+        <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-accent/15 bg-accent/8 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-accent">
           <Sparkles className="h-3.5 w-3.5" /> Checkout transparente
         </span>
         <h1 className="max-w-xl text-3xl font-black tracking-[-0.04em] sm:text-5xl">
@@ -280,6 +293,7 @@ function PaymentSelection({
         <div className="grid gap-3 sm:grid-cols-2">
           <PaymentMethodButton
             active={paymentMethod === "pix"}
+            disabled={disabled}
             description="Confirmação rápida"
             icon={<QrCode className="h-5 w-5" />}
             label="PIX"
@@ -287,6 +301,7 @@ function PaymentSelection({
           />
           <PaymentMethodButton
             active={paymentMethod === "card"}
+            disabled={disabled}
             description="Crédito e parcelas"
             icon={<CreditCard className="h-5 w-5" />}
             label="Cartão"
@@ -324,11 +339,13 @@ function PixPaymentPanel({
   formattedPrice,
   onCopy,
   order,
+  readOnlyDevelopment,
 }: {
   copied: boolean;
   formattedPrice: string;
   onCopy: () => void;
   order: PixOrderResponse;
+  readOnlyDevelopment: boolean;
 }) {
   return (
     <div>
@@ -346,12 +363,12 @@ function PixPaymentPanel({
       <div className="mt-7 grid gap-6 rounded-3xl border border-white/10 bg-white/[0.025] p-5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:p-6">
         <div className="mx-auto flex h-48 w-48 items-center justify-center rounded-2xl bg-white p-3 sm:mx-0">
           {order.qrCodeBase64 ? (
-            <Image
+            <ProgressiveImage
               src={`data:image/png;base64,${order.qrCodeBase64}`}
               alt="QR Code PIX"
               width={168}
               height={168}
-              unoptimized
+              loading="eager"
               className="h-full w-full object-contain"
             />
           ) : (
@@ -391,7 +408,9 @@ function PixPaymentPanel({
       </div>
 
       <p className="mt-4 text-center text-[10px] font-bold uppercase tracking-[0.15em] text-white/25">
-        Atualização automática a cada 15 segundos · ID {order.orderId}
+        {readOnlyDevelopment
+          ? "Reconciliação desativada no desenvolvimento somente leitura"
+          : `Atualização automática a cada 15 segundos · ID ${order.orderId}`}
       </p>
     </div>
   );
@@ -404,6 +423,7 @@ function OrderSummary({
   cardStatus,
   paymentMethod,
   service,
+  readOnlyDevelopment,
 }: {
   isSubmitting: boolean;
   onSubmit: () => void;
@@ -411,17 +431,18 @@ function OrderSummary({
   cardStatus: PaymentStatus | null;
   paymentMethod: PaymentMethod;
   service: CheckoutService;
+  readOnlyDevelopment: boolean;
 }) {
   return (
     <aside className="rounded-[1.75rem] border border-white/10 bg-[#0d0b12] p-6 shadow-2xl shadow-black/40 sm:p-7">
       <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/35">Resumo do serviço</p>
       <div className="mt-6 border-b border-white/8 pb-6">
-        <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-violet-400/15 bg-violet-400/10 text-violet-300">
+        <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-accent/15 bg-accent/10 text-accent">
           <Sparkles className="h-5 w-5" />
         </div>
         <h2 className="mt-5 text-xl font-black tracking-tight">{service.name}</h2>
         {service.isSandbox ? (
-          <p className="mt-2 text-sm font-black text-violet-300">
+          <p className="mt-2 text-sm font-black text-accent">
             Pagamento teste: {service.formattedPrice}
           </p>
         ) : null}
@@ -454,14 +475,14 @@ function OrderSummary({
         <button
           type="button"
           onClick={onSubmit}
-          disabled={isSubmitting}
-          className="mt-7 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 px-5 text-sm font-black text-white shadow-lg shadow-violet-950/40 transition-all hover:bg-violet-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 disabled:cursor-not-allowed disabled:opacity-55"
+          disabled={isSubmitting || readOnlyDevelopment}
+          className="mt-7 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-5 text-sm font-black text-white shadow-lg shadow-accent/20 transition-all hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-55"
         >
           {isSubmitting ? (
             <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/25 border-t-white" />
           ) : (
             <>
-              Confirmar pagamento
+              {readOnlyDevelopment ? "Pagamento desativado neste modo" : "Confirmar pagamento"}
               <LockKeyhole className="h-4 w-4" />
             </>
           )}
@@ -506,12 +527,14 @@ function ApprovedPayment({
 
 function PaymentMethodButton({
   active,
+  disabled,
   description,
   icon,
   label,
   onClick,
 }: {
   active: boolean;
+  disabled: boolean;
   description: string;
   icon: React.ReactNode;
   label: string;
@@ -521,14 +544,15 @@ function PaymentMethodButton({
     <button
       type="button"
       aria-pressed={active}
+      disabled={disabled}
       onClick={onClick}
-      className={`flex items-center gap-4 rounded-2xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 ${
+      className={`flex items-center gap-4 rounded-2xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50 ${
         active
-          ? "border-violet-400/45 bg-violet-400/10 text-white"
+          ? "border-accent/45 bg-accent/10 text-white"
           : "border-white/8 bg-white/[0.025] text-white/45 hover:border-white/15 hover:text-white/75"
       }`}
     >
-      <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${active ? "bg-violet-400/15 text-violet-300" : "bg-white/5"}`}>
+      <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${active ? "bg-accent/15 text-accent" : "bg-white/5"}`}>
         {icon}
       </span>
       <span>

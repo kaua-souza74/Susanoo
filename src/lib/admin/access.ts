@@ -5,3 +5,12 @@ const ADMIN_USER_IDS = new Set([
 export function isAdminUserId(id: string): boolean {
   return ADMIN_USER_IDS.has(id);
 }
+
+export function isUserAdmin(user: { id?: string; app_metadata?: Record<string, unknown> } | null | undefined): boolean {
+  if (!user) return false;
+  return user.app_metadata?.is_admin === true || (Boolean(user.id) && isAdminUserId(user.id!));
+}
+
+export function listAdminUserIds(): string[] {
+  return [...ADMIN_USER_IDS];
+}

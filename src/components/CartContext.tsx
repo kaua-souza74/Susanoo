@@ -5,138 +5,166 @@ import { supabase } from "@/lib/supabase";
 export type CartItem = {
   id: string;
   name: string;
-  price: number;
+  price: number | null;
   cover_url?: string;
+  source: "project" | "marketplace_template";
 };
 
 type CartContextType = {
   items: CartItem[];
-  addToCart: (item: CartItem) => void;
-  removeFromCart: (id: string) => void;
-  clearCart: () => void;
+  addToCart: (item: CartItem) => Promise<void>;
+  removeFromCart: (item: Pick<CartItem, "id" | "source">) => Promise<void>;
+  clearCart: () => Promise<void>;
   isCartOpen: boolean;
   setIsCartOpen: (open: boolean) => void;
+  cartError: string | null;
 };
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
+const LOCAL_CART_KEY = "susanoo_cart";
+
+function readLocalTemplateItems(): CartItem[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(LOCAL_CART_KEY) || "[]");
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is CartItem =>
+      item && typeof item === "object" && item.source === "marketplace_template" &&
+      typeof item.id === "string" && typeof item.name === "string" && Number.isFinite(item.price)
+    );
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalTemplateItems(items: CartItem[]) {
+  try {
+    localStorage.setItem(LOCAL_CART_KEY, JSON.stringify(items.filter((item) => item.source === "marketplace_template")));
+  } catch {
+    // The in-memory cart remains usable for this tab when browser storage is unavailable.
+  }
+}
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  const [cartError, setCartError] = useState<string | null>(null);
 
-  // Monitorar autenticação do usuário
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    void supabase.auth.getSession().then(({ data: { session }, error }) => {
+      if (error) setCartError("Não foi possível verificar a sessão do carrinho.");
       setUserId(session?.user?.id || null);
     });
-
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUserId(session?.user?.id || null);
     });
-
     return () => subscription.unsubscribe();
   }, []);
 
-  // Carregar carrinho inicial (localStorage ou Supabase se logado)
   useEffect(() => {
+    let active = true;
     const loadCart = async () => {
-      if (userId) {
-        try {
-          const { data, error } = await supabase
-            .from("cart_items")
-            .select("project_id, projects(id, name, price, photos)")
-            .eq("user_id", userId);
-
-          if (!error && data) {
-            const dbItems = data
-              .filter((item: any) => item.projects)
-              .map((item: any) => {
-                const p = item.projects;
-                return {
-                  id: p.id,
-                  name: p.name,
-                  price: Number(p.price ?? 0),
-                  cover_url: p.photos?.[0] || "",
-                };
-              });
-            setItems(dbItems);
-            setIsLoaded(true);
-            return;
-          }
-        } catch (e) {
-          console.error("Erro ao buscar carrinho do banco:", e);
+      setIsLoaded(false);
+      setCartError(null);
+      const localTemplateItems = readLocalTemplateItems();
+      if (!userId) {
+        if (active) {
+          setItems(localTemplateItems);
+          setIsLoaded(true);
         }
+        return;
       }
 
-      // Fallback para localStorage
       try {
-        const stored = localStorage.getItem("susanoo_cart");
-        if (stored) setItems(JSON.parse(stored));
-      } catch {}
-      setIsLoaded(true);
-    };
+        const { data: cartRows, error: cartLoadError } = await supabase
+          .from("cart_items")
+          .select("project_id")
+          .eq("user_id", userId);
+        if (cartLoadError) throw new Error("Não foi possível carregar os itens persistidos do carrinho.");
 
-    loadCart();
+        const projectIds = [...new Set((cartRows ?? []).map((row: { project_id: string | null }) => row.project_id).filter((id): id is string => Boolean(id)))];
+        let projectItems: CartItem[] = [];
+        if (projectIds.length) {
+          const { data: projects, error: projectsError } = await supabase
+            .from("projects")
+            .select("id,name,cover_url")
+            .in("id", projectIds);
+          if (projectsError) throw new Error("Não foi possível resolver os projetos salvos no carrinho.");
+          if ((projects ?? []).length !== projectIds.length) throw new Error("Alguns projetos salvos no carrinho não estão visíveis para esta conta.");
+          projectItems = (projects ?? []).map((project: { id: string; name: string; cover_url: string | null }) => ({
+            id: project.id,
+            name: project.name,
+            price: null,
+            cover_url: project.cover_url ?? undefined,
+            source: "project",
+          }));
+        }
+
+        if (active) setItems([...projectItems, ...localTemplateItems]);
+      } catch (error) {
+        if (active) {
+          setItems(localTemplateItems);
+          setCartError(error instanceof Error ? error.message : "Erro ao carregar o carrinho.");
+        }
+      } finally {
+        if (active) setIsLoaded(true);
+      }
+    };
+    void loadCart();
+    return () => { active = false; };
   }, [userId]);
 
-  // Sincronizar localStorage quando itens locais mudam
   useEffect(() => {
-    if (isLoaded && !userId) {
-      localStorage.setItem("susanoo_cart", JSON.stringify(items));
-    }
-  }, [items, isLoaded, userId]);
+    if (isLoaded) saveLocalTemplateItems(items);
+  }, [items, isLoaded]);
 
   const addToCart = async (item: CartItem) => {
-    setItems((prev) => {
-      if (prev.find((i) => i.id === item.id)) return prev;
-      return [...prev, item];
-    });
-    setIsCartOpen(true);
-
-    if (userId) {
-      try {
-        await supabase
-          .from("cart_items")
-          .insert([{ user_id: userId, project_id: item.id }]);
-      } catch (e) {
-        console.error("Erro ao adicionar item ao carrinho no banco:", e);
+    setCartError(null);
+    const exists = items.some((current) => current.id === item.id && current.source === item.source);
+    if (exists) {
+      setIsCartOpen(true);
+      return;
+    }
+    if (item.source === "project" && userId) {
+      const { error } = await supabase.from("cart_items").insert([{ user_id: userId, project_id: item.id }]);
+      if (error) {
+        setCartError("Não foi possível salvar este projeto no carrinho.");
+        setIsCartOpen(true);
+        return;
       }
     }
+    setItems((current) => [...current, item]);
+    setIsCartOpen(true);
   };
 
-  const removeFromCart = async (id: string) => {
-    setItems((prev) => prev.filter((i) => i.id !== id));
-
-    if (userId) {
-      try {
-        await supabase
-          .from("cart_items")
-          .delete()
-          .eq("user_id", userId)
-          .eq("project_id", id);
-      } catch (e) {
-        console.error("Erro ao remover item do carrinho no banco:", e);
+  const removeFromCart = async (target: Pick<CartItem, "id" | "source">) => {
+    setCartError(null);
+    if (target.source === "project" && userId) {
+      const { error } = await supabase.from("cart_items").delete().eq("user_id", userId).eq("project_id", target.id);
+      if (error) {
+        setCartError("Não foi possível remover o projeto salvo do carrinho.");
+        return;
       }
     }
+    setItems((current) => current.filter((item) => item.id !== target.id || item.source !== target.source));
   };
 
   const clearCart = async () => {
-    setItems([]);
+    setCartError(null);
     if (userId) {
-      try {
-        await supabase.from("cart_items").delete().eq("user_id", userId);
-      } catch (e) {
-        console.error("Erro ao limpar carrinho no banco:", e);
+      const { error } = await supabase.from("cart_items").delete().eq("user_id", userId);
+      if (error) {
+        setCartError("Não foi possível limpar os itens persistidos do carrinho.");
+        return;
       }
-    } else {
-      localStorage.removeItem("susanoo_cart");
     }
+    setItems([]);
+    try { localStorage.removeItem(LOCAL_CART_KEY); } catch { /* Keep the in-memory result. */ }
   };
 
   return (
-    <CartContext.Provider value={{ items, addToCart, removeFromCart, clearCart, isCartOpen, setIsCartOpen }}>
+    <CartContext.Provider value={{ items, addToCart, removeFromCart, clearCart, isCartOpen, setIsCartOpen, cartError }}>
       {children}
     </CartContext.Provider>
   );

@@ -55,7 +55,7 @@ export function InternalProductionTestCheckout() {
       <section className="max-w-md rounded-3xl border border-white/10 p-8">
         <h1 className="text-xl font-bold">Teste interno de pagamento</h1>
         <p role="status" className="mt-4 text-sm text-white/60">{message}</p>
-        <Link href="/login" className="mt-6 inline-block text-sm text-violet-300">
+        <Link href="/login" className="mt-6 inline-block text-sm text-accent">
           Entrar na Susanoo
         </Link>
       </section>

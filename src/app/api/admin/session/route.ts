@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ADMIN_SESSION_COOKIE, isAuthenticatedAdmin } from "@/lib/admin/auth";
+import { isSameOriginRequest } from "@/lib/request-origin";
 
 function sessionResponse(token: string, status: number) {
   const response = NextResponse.json({ authorized: status === 200 && !!token }, { status });
@@ -11,7 +12,7 @@ function sessionResponse(token: string, status: number) {
   return response;
 }
 export async function POST(request: NextRequest) {
-  if (request.headers.get("origin") !== request.nextUrl.origin) {
+  if (!isSameOriginRequest(request)) {
     return NextResponse.json({ authorized: false }, { status: 403 });
   }
   const token = /^Bearer ([^\s]+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
@@ -19,7 +20,7 @@ export async function POST(request: NextRequest) {
   return sessionResponse(token, 200);
 }
 export async function DELETE(request: NextRequest) {
-  if (request.headers.get("origin") !== request.nextUrl.origin) {
+  if (!isSameOriginRequest(request)) {
     return NextResponse.json({ authorized: false }, { status: 403 });
   }
   return sessionResponse("", 200);

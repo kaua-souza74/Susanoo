@@ -2,7 +2,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Bot, X, Send, Sparkles, User, Minimize2, Maximize2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { GoogleGenerativeAI } from "@google/generative-ai";
 
 type Message = {
     id: string;
@@ -22,7 +21,6 @@ export function SusanooAIWidget() {
         { id: "1", role: "ai", content: "Olá! Sou a IA da Susanoo. Como posso te ajudar hoje? Posso verificar o andamento do seu projeto ou responder dúvidas técnicas." }
     ]);
     const [input, setInput] = useState("");
-    const [isLoading, setIsLoading] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
     const scrollToBottom = () => {
@@ -35,51 +33,14 @@ export function SusanooAIWidget() {
         }
     }, [messages, isOpen, isMinimized]);
 
-    const handleSend = async () => {
+    const handleSend = () => {
         if (!input.trim()) return;
 
         const userMsg: Message = { id: Date.now().toString(), role: "user", content: input };
         setMessages(prev => [...prev, userMsg]);
         setInput("");
-        setIsLoading(true);
-
-        let aiResponse = "";
-
-        const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || "";
-
-        if (!apiKey) {
-            // Fallback response if no API Key is set
-            aiResponse = "A chave de API do Gemini (NEXT_PUBLIC_GEMINI_API_KEY) não foi encontrada no .env.local. Por favor, configure para eu poder pensar!";
-        } else {
-            try {
-                const genAI = new GoogleGenerativeAI(apiKey);
-                const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
-                
-                // Formulate system prompt conceptually by prepending to the first user message or history
-                const history = messages.filter(m => m.id !== "1").map(m => ({
-                    role: m.role === "ai" ? "model" : "user",
-                    parts: [{ text: m.content }]
-                }));
-
-                const chat = model.startChat({
-                    history: [
-                        { role: "user", parts: [{ text: "Você é a Susanoo AI, assistente virtual inteligente da agência premium Susanoo. Você ajuda clientes e desenvolvedores com dúvidas sobre sites, portfólio, tecnologia e status dos projetos. Seja concisa, clara e sempre solícita." }] },
-                        { role: "model", parts: [{ text: "Entendido. Como posso ajudar hoje?" }] },
-                        ...history
-                    ]
-                });
-
-                const result = await chat.sendMessage(input);
-                aiResponse = result.response.text();
-            } catch (error) {
-                console.error("Gemini Error:", error);
-                aiResponse = "Tive um problema ao me comunicar com meu núcleo lógico. Tente novamente em instantes.";
-            }
-        }
-
-        const aiMsg: Message = { id: (Date.now() + 1).toString(), role: "ai", content: aiResponse };
+        const aiMsg: Message = { id: (Date.now() + 1).toString(), role: "ai", content: "O assistente está indisponível no momento." };
         setMessages(prev => [...prev, aiMsg]);
-        setIsLoading(false);
     };
 
     return (
@@ -130,7 +91,7 @@ export function SusanooAIWidget() {
                                             key={msg.id} 
                                             className={`flex gap-3 max-w-[85%] ${msg.role === "user" ? "ml-auto flex-row-reverse" : ""}`}
                                         >
-                                            <div className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center ${msg.role === "ai" ? "bg-accent/20 text-accent" : "bg-surface-border text-foreground/50"}`}>
+                                            <div className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center ${msg.role === "ai" ? "bg-accent/20 text-accent" : "bg-surface-border text-foreground/65"}`}>
                                                 {msg.role === "ai" ? <Bot className="w-4 h-4" /> : <User className="w-4 h-4" />}
                                             </div>
                                             <div className={`p-3 rounded-2xl text-sm ${msg.role === "user" ? "bg-surface-border text-foreground rounded-tr-sm" : "bg-accent/10 border border-accent/20 text-foreground rounded-tl-sm"}`}>
@@ -138,18 +99,6 @@ export function SusanooAIWidget() {
                                             </div>
                                         </motion.div>
                                     ))}
-                                    {isLoading && (
-                                        <div className="flex gap-3 max-w-[85%]">
-                                            <div className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center bg-accent/20 text-accent">
-                                                <Bot className="w-4 h-4" />
-                                            </div>
-                                            <div className="p-4 rounded-2xl text-sm bg-accent/10 border border-accent/20 rounded-tl-sm flex gap-1 items-center">
-                                                <div className="w-1.5 h-1.5 bg-accent rounded-full animate-bounce" />
-                                                <div className="w-1.5 h-1.5 bg-accent rounded-full animate-bounce" style={{ animationDelay: '0.2s' }} />
-                                                <div className="w-1.5 h-1.5 bg-accent rounded-full animate-bounce" style={{ animationDelay: '0.4s' }} />
-                                            </div>
-                                        </div>
-                                    )}
                                     <div ref={messagesEndRef} />
                                 </div>
 
@@ -166,13 +115,13 @@ export function SusanooAIWidget() {
                                         />
                                         <button 
                                             onClick={handleSend}
-                                            disabled={!input.trim() || isLoading}
+                                            disabled={!input.trim()}
                                             className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 bg-accent text-white rounded-full flex items-center justify-center hover:bg-accent/80 transition-colors disabled:opacity-50 disabled:hover:bg-accent"
                                         >
                                             <Send className="w-4 h-4" />
                                         </button>
                                     </div>
-                                    <div className="mt-2 text-[10px] text-center text-foreground/40 font-bold uppercase tracking-widest flex items-center justify-center gap-1">
+                                    <div className="mt-2 text-[10px] text-center text-foreground/55 font-bold uppercase tracking-widest flex items-center justify-center gap-1">
                                         <Sparkles className="w-3 h-3" /> Powered by Susanoo AI
                                     </div>
                                 </div>

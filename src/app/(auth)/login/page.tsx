@@ -6,8 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, BriefcaseBusiness, CheckCircle2, Eye, EyeOff, LoaderCircle, Store } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { supabase } from "@/lib/supabase";
-
-const ADMIN_EMAILS = ["davi@susanoo.com", "vinicius172321@gmail.com", "limasilvallsss@gmail.com", "kauasesi156@gmail.com"];
+import { isUserAdmin } from "@/lib/admin/access";
+import { getMarketplaceRoleDestination } from "@/lib/commerce/marketplace-route";
+import { normalizeProfileRole } from "@/lib/commerce/account-role";
 
 type LoginRole = "client" | "developer";
 
@@ -19,7 +20,6 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [status, setStatus] = useState<"idle" | "loading" | "success">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [transitioning, setTransitioning] = useState(false);
   const router = useRouter();
 
   const handleLogin = async (event: React.FormEvent) => {
@@ -35,16 +35,13 @@ function LoginForm() {
       return;
     }
 
-    setStatus("success");
-    const user = data.user;
-    const isAdmin = ADMIN_EMAILS.includes(email.toLowerCase());
-    const rawSavedRole = String(user?.user_metadata?.role ?? user?.user_metadata?.account_type ?? "").toLowerCase();
-    const savedRole: LoginRole | null = rawSavedRole.includes("desenvolvedor") || rawSavedRole === "developer"
-      ? "developer"
-      : rawSavedRole.includes("comércio") || rawSavedRole.includes("comercio") || rawSavedRole === "client"
-        ? "client"
-        : null;
-    if (!isAdmin && savedRole && savedRole !== role) {
+      setStatus("success");
+      const user = data.user;
+      const { data: accountProfile } = user
+        ? await supabase.from("profiles").select("role, onboarding_completed").eq("id", user.id).maybeSingle()
+        : { data: null };
+      const savedRole = normalizeProfileRole(accountProfile?.role);
+      if (!isUserAdmin(user) && savedRole && savedRole !== role) {
       await supabase.auth.signOut();
       setErrorMessage(
         role === "developer"
@@ -53,19 +50,18 @@ function LoginForm() {
       );
       setStatus("idle");
       return;
-    }
+      }
 
-    localStorage.setItem("susanoo_profile_type", role === "developer" ? "Desenvolvedor" : "Comércio");
-    window.dispatchEvent(new Event("profileTypeChanged"));
-    const { data: accountProfile } = user
-      ? await supabase.from("profiles").select("onboarding_completed").eq("id", user.id).maybeSingle()
-      : { data: null };
-    const hasFinishedWelcome = user
-      ? accountProfile?.onboarding_completed === true || user.user_metadata?.onboarding_completed === true || localStorage.getItem(`susanoo:${user.id}:welcome-completed`) === "true"
-      : false;
-    const destination = isAdmin ? "/admin" : hasFinishedWelcome ? "/dashboard" : "/welcome";
-    window.setTimeout(() => setTransitioning(true), 420);
-    window.setTimeout(() => router.replace(destination), 1050);
+      const resolvedRole = savedRole ?? "client";
+      localStorage.setItem("susanoo_profile_type", resolvedRole === "developer" ? "Desenvolvedor" : "Comércio");
+      window.dispatchEvent(new Event("profileTypeChanged"));
+      const hasFinishedWelcome = user
+        ? accountProfile?.onboarding_completed === true || user.user_metadata?.onboarding_completed === true || localStorage.getItem(`susanoo:${user.id}:welcome-completed`) === "true"
+        : false;
+      const destination = !hasFinishedWelcome
+        ? "/welcome"
+        : getMarketplaceRoleDestination(isUserAdmin(user) ? "admin" : resolvedRole);
+    window.setTimeout(() => router.replace(destination), 650);
   };
 
   return (
@@ -110,10 +106,24 @@ function LoginForm() {
         <motion.button
           type="submit"
           disabled={status !== "idle"}
-          animate={status === "success" ? { scale: [1, 1.025, 1] } : { scale: 1 }}
-          className={`mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-2xl px-5 text-sm font-black text-white transition-colors duration-300 active:scale-[0.98] disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 ${status === "success" ? "bg-emerald-500 shadow-[0_14px_40px_rgba(16,185,129,0.3)] focus-visible:ring-emerald-400" : "bg-violet-600 shadow-[0_14px_40px_rgba(124,58,237,0.28)] hover:bg-violet-500 focus-visible:ring-violet-400"}`}
+          aria-busy={status === "loading"}
+          className={`mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-2xl px-5 text-sm font-black text-white transition-colors duration-300 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 ${status === "success" ? "bg-emerald-500 shadow-[0_14px_40px_rgba(16,185,129,0.24)] focus-visible:ring-emerald-400" : "bg-violet-600 shadow-[0_14px_40px_rgba(124,58,237,0.28)] hover:bg-violet-500 focus-visible:ring-violet-400"}`}
         >
-          {status === "loading" ? <><LoaderCircle className="h-4 w-4 animate-spin" /> Entrando...</> : status === "success" ? <><CheckCircle2 className="h-5 w-5" /> Entrar</> : "Entrar no painel"}
+          <AnimatePresence mode="wait" initial={false}>
+            {status === "loading" ? (
+              <motion.span key="loading" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.16 }} className="inline-flex items-center gap-2">
+                <LoaderCircle className="h-4 w-4 animate-spin" /> Entrando...
+              </motion.span>
+            ) : status === "success" ? (
+              <motion.span key="success" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.16 }} className="inline-flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4" /> Acesso confirmado
+              </motion.span>
+            ) : (
+              <motion.span key="idle" initial={false} animate={{ opacity: 1, y: 0 }} className="inline-flex items-center gap-2">
+                Entrar
+              </motion.span>
+            )}
+          </AnimatePresence>
         </motion.button>
       </form>
 
@@ -131,16 +141,6 @@ function LoginForm() {
         </Link>
       </div>
 
-      <AnimatePresence>
-        {transitioning ? (
-          <motion.div className="fixed inset-0 z-[200] flex items-center justify-center overflow-hidden bg-[#070707]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <motion.div className="absolute h-40 w-40 rounded-full bg-emerald-500" initial={{ scale: 0 }} animate={{ scale: 18 }} transition={{ duration: 0.65, ease: [0.76, 0, 0.24, 1] }} />
-            <motion.div className="relative z-10 flex h-20 w-20 items-center justify-center rounded-full bg-white text-emerald-600 shadow-2xl" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.12, type: "spring", stiffness: 260, damping: 18 }}>
-              <CheckCircle2 className="h-10 w-10" />
-            </motion.div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
     </motion.div>
   );
 }

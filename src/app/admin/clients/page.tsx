@@ -1,366 +1,310 @@
 "use client";
-import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
-import { 
-    Users, 
-    Search, 
-    Calendar, 
-    UserPlus, 
-    Trash2,
-    Mail,
-    RefreshCw,
-    X,
-    FolderKanban,
-    Copy,
-    Check,
-    ChevronRight,
-    Clock,
-    AlertTriangle,
-    ExternalLink,
-    BarChart3
-} from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
-import { useRouter } from "next/navigation";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { ArrowUpRight, Calendar, Check, Clock, Copy, ExternalLink, FolderKanban, Mail, MessageSquareText, RefreshCw, Search, UserPlus, Users, X } from "lucide-react";
+import { PageSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { CountUp, SpotlightCard } from "@/components/dev-home/effects";
+import { BarChart, type Point } from "@/components/dev-home/charts";
+import { PROJECT_STAGES, projectStage } from "@/lib/project-stage";
+
+type Client = { id: string; name: string | null; email: string | null; role: string; created_at: string | null; avatar_url: string | null; verified?: boolean | null };
+type ClientProject = {
+  id: string; name: string; deploy_url: string | null; status: string | null;
+  timeline_requested?: boolean; timeline_steps_count?: number;
+  task_progress?: { hasTasks: boolean; progressPercent: number; completedTasks: number; totalTasks: number };
+};
+
+const STAGE_COLORS = ["#a78bfa", "#38bdf8", "var(--accent)", "#f59e0b", "#10b981", "#22c55e"];
+const DAY = 86400000;
+const shortDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString("pt-BR", { day: "numeric", month: "short", year: "numeric" }).replace(".", "") : "—");
+function relative(v?: string | null) {
+  if (!v) return "";
+  const d = Math.floor((Date.now() - new Date(v).getTime()) / DAY);
+  if (d <= 0) return "hoje";
+  if (d === 1) return "ontem";
+  if (d < 30) return `há ${d} dias`;
+  const mo = Math.floor(d / 30);
+  return mo < 12 ? `há ${mo} ${mo === 1 ? "mês" : "meses"}` : `há ${Math.floor(mo / 12)} ${Math.floor(mo / 12) === 1 ? "ano" : "anos"}`;
+}
+const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+function Avatar({ c, size = "h-10 w-10 text-sm" }: { c: Client; size?: string }) {
+  return (
+    <span className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-foreground/[0.07] font-medium text-foreground/80 ${size}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {c.avatar_url ? <img src={c.avatar_url} alt="" className="h-full w-full object-cover" /> : (c.name || c.email || "?").charAt(0).toUpperCase()}
+    </span>
+  );
+}
 
 export default function AdminClients() {
-    const router = useRouter();
-    const [clients, setClients] = useState<any[]>([]);
-    const [searchTerm, setSearchTerm] = useState("");
-    const [loading, setLoading] = useState(true);
-    const [selectedClient, setSelectedClient] = useState<any | null>(null);
-    const [clientProjects, setClientProjects] = useState<any[]>([]);
-    const [projectsLoading, setProjectsLoading] = useState(false);
-    const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [clients, setClients] = useState<Client[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "new" | "admins">("all");
+  const [selected, setSelected] = useState<Client | null>(null);
+  const [projects, setProjects] = useState<ClientProject[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
+  const [projectsError, setProjectsError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [now] = useState(() => Date.now());
 
-    const loadClients = async () => {
-        setLoading(true);
-        const { data } = await supabase
-            .from('profiles')
-            .select('*')
-            .order('created_at', { ascending: false });
-        
-        if (data) setClients(data);
-        setLoading(false);
-    };
+  const loadClients = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch("/api/admin/clients", { cache: "no-store" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Não foi possível carregar os clientes.");
+      setClients(json.clients || []);
+      setLoadError(null);
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : "Não foi possível carregar os clientes.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
-    const loadClientProjects = async (clientId: string) => {
-        setProjectsLoading(true);
-        const { data } = await supabase
-            .from('projects')
-            .select('*')
-            .eq('client_id', clientId)
-            .order('created_at', { ascending: false });
-        setClientProjects(data || []);
-        setProjectsLoading(false);
-    };
+  useEffect(() => { queueMicrotask(() => void loadClients()); }, [loadClients]);
 
-    useEffect(() => {
-        loadClients();
-    }, []);
+  const openClient = async (c: Client) => {
+    setSelected(c);
+    setProjectsLoading(true);
+    setProjectsError(null);
+    try {
+      const res = await fetch(`/api/admin/clients/${c.id}/projects`, { cache: "no-store" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Não foi possível carregar os projetos do cliente.");
+      setProjects(json.projects || []);
+    } catch (e) {
+      setProjectsError(e instanceof Error ? e.message : "Não foi possível carregar os projetos do cliente.");
+      setProjects([]);
+    } finally {
+      setProjectsLoading(false);
+    }
+  };
 
-    const handleOpenClient = (client: any) => {
-        setSelectedClient(client);
-        loadClientProjects(client.id);
-    };
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelected(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected]);
 
-    const handleDelete = async (id: string) => {
-        if (!confirm("Tem certeza que deseja excluir este perfil? Isso não apagará a conta de login.")) return;
-        const { error } = await supabase.from('profiles').delete().eq('id', id);
-        if (error) {
-            alert("Erro ao excluir: " + error.message);
-        } else {
-            setClients(prev => prev.filter(c => c.id !== id));
-            if (selectedClient?.id === id) setSelectedClient(null);
-        }
-    };
+  const copy = (text: string) => {
+    void navigator.clipboard.writeText(text);
+    setCopied(text);
+    setTimeout(() => setCopied(null), 1600);
+  };
 
-    const copyToClipboard = (text: string, id: string) => {
-        navigator.clipboard.writeText(text);
-        setCopiedId(id);
-        setTimeout(() => setCopiedId(null), 2000);
-    };
+  const stats = useMemo(() => {
+    const recent = clients.filter((c) => c.created_at && now - new Date(c.created_at).getTime() < 30 * DAY).length;
+    const prev = clients.filter((c) => c.created_at && now - new Date(c.created_at).getTime() >= 30 * DAY && now - new Date(c.created_at).getTime() < 60 * DAY).length;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const byDay = new Map<string, number>();
+    for (const c of clients) if (c.created_at) { const k = c.created_at.slice(0, 10); byDay.set(k, (byDay.get(k) ?? 0) + 1); }
+    const series: Point[] = Array.from({ length: 30 }, (_, i) => {
+      const d = new Date(today); d.setDate(d.getDate() - (29 - i));
+      return { label: d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }).replace(".", ""), value: byDay.get(d.toISOString().slice(0, 10)) ?? 0 };
+    });
+    return { recent, prev, series, admins: clients.filter((c) => c.role === "admin").length, withPhoto: clients.filter((c) => c.avatar_url).length };
+  }, [clients, now]);
 
-    const filteredClients = clients.filter(c => 
-        c.name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-        c.email?.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+  const list = useMemo(() => {
+    const q = norm(query.trim());
+    return clients
+      .filter((c) => filter === "all" || (filter === "admins" ? c.role === "admin" : c.created_at && now - new Date(c.created_at).getTime() < 30 * DAY))
+      .filter((c) => !q || norm(`${c.name ?? ""} ${c.email ?? ""}`).includes(q))
+      .sort((a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime());
+  }, [clients, query, filter, now]);
 
-    const pendingTimelines = clientProjects.filter(p => p.timeline_requested && !p.timeline_steps_count);
+  if (loading) return <PageSkeleton variant="admin-clients" />;
 
-    return (
-        <div className="flex-1 overflow-hidden flex h-full bg-background transition-colors duration-300">
-            
-            {/* Lista principal de clientes */}
-            <div className={`flex flex-col h-full transition-all duration-300 ${selectedClient ? 'w-full lg:w-[460px] lg:border-r lg:border-surface-border' : 'w-full'} overflow-hidden`}>
-                
-                {/* Header */}
-                <div className="p-6 md:p-8 border-b border-surface-border shrink-0">
-                    <div className="flex items-center gap-3 mb-1">
-                        <Users className="w-5 h-5 text-accent" />
-                        <span className="text-[10px] font-black uppercase tracking-[0.3em] text-accent">Gestão de Contas</span>
-                    </div>
-                    <h1 className="text-3xl font-black text-foreground tracking-tighter mb-4">Clientes</h1>
+  const growth = stats.prev > 0 ? Math.round(((stats.recent - stats.prev) / stats.prev) * 100) : null;
+  const pendingTimelines = projects.filter((p) => p.timeline_requested && !p.timeline_steps_count).length;
 
-                    <div className="flex gap-3">
-                        <button 
-                            id="refresh-clients-btn"
-                            onClick={loadClients}
-                            className="p-3 bg-surface border border-surface-border rounded-xl text-foreground hover:bg-foreground/5 transition-all cursor-pointer"
-                            title="Atualizar Lista"
-                        >
-                            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                        </button>
-                        <div className="relative flex-1">
-                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/30" />
-                            <input 
-                                id="client-search"
-                                type="text" 
-                                placeholder="Buscar cliente..." 
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                className="w-full bg-surface border border-surface-border rounded-xl py-3 pl-10 pr-4 text-sm text-foreground outline-none focus:border-accent transition-all"
-                            />
-                        </div>
-                    </div>
-                </div>
-
-                {/* Lista de clientes */}
-                <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-2">
-                    <AnimatePresence>
-                        {filteredClients.map((client) => (
-                            <motion.div 
-                                layout
-                                initial={{ opacity: 0, y: 10 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, scale: 0.95 }}
-                                key={client.id}
-                                onClick={() => handleOpenClient(client)}
-                                className={`p-4 rounded-2xl border cursor-pointer transition-all flex items-center gap-4 group ${
-                                    selectedClient?.id === client.id 
-                                        ? 'bg-accent/5 border-accent/30 shadow-md' 
-                                        : 'bg-surface border-surface-border hover:border-foreground/15 hover:bg-foreground/3'
-                                }`}
-                            >
-                                <div className={`w-11 h-11 rounded-2xl flex items-center justify-center text-lg font-black shrink-0 ${
-                                    selectedClient?.id === client.id ? 'bg-accent text-white' : 'bg-accent/10 text-accent'
-                                }`}>
-                                    {client.name?.charAt(0).toUpperCase() || "?"}
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <h3 className="font-bold text-sm text-foreground truncate">{client.name || "Sem Nome"}</h3>
-                                    <p className="text-xs text-foreground/50 truncate">{client.email || "E-mail oculto"}</p>
-                                </div>
-                                <div className="flex items-center gap-2 shrink-0">
-                                    <span className={`text-[8px] font-black uppercase tracking-widest px-2 py-1 rounded-full border ${
-                                        client.role === 'admin' 
-                                            ? 'bg-accent/10 border-accent/20 text-accent' 
-                                            : 'bg-emerald-500/5 border-emerald-500/10 text-emerald-500'
-                                    }`}>
-                                        {client.role === 'admin' ? "Admin" : "Cliente"}
-                                    </span>
-                                    <ChevronRight className={`w-4 h-4 transition-all ${selectedClient?.id === client.id ? 'text-accent rotate-90' : 'text-foreground/30 group-hover:text-foreground/60'}`} />
-                                </div>
-                            </motion.div>
-                        ))}
-                    </AnimatePresence>
-
-                    {filteredClients.length === 0 && !loading && (
-                        <div className="flex flex-col items-center justify-center py-20 text-center opacity-30">
-                            <UserPlus className="w-12 h-12 mb-4" />
-                            <p className="font-black uppercase tracking-[0.3em] text-sm">Nenhum cliente</p>
-                        </div>
-                    )}
-
-                    {loading && (
-                        <div className="flex items-center justify-center py-20">
-                            <div className="w-8 h-8 border-4 border-accent border-t-transparent rounded-full animate-spin" />
-                        </div>
-                    )}
-                </div>
-
-                {/* Footer stats */}
-                <div className="p-4 border-t border-surface-border shrink-0">
-                    <div className="flex justify-between items-center">
-                        <span className="text-[10px] font-black text-foreground/30 uppercase tracking-[0.2em]">Total de Contas</span>
-                        <span className="text-[10px] font-black text-accent bg-accent/5 px-3 py-1.5 rounded-full border border-accent/10">{clients.length} registros</span>
-                    </div>
-                </div>
+  return (
+    <MotionConfig>
+      <div className="custom-scrollbar flex-1 overflow-y-auto bg-background text-foreground">
+        <div className="mx-auto w-full max-w-7xl px-4 pb-24 pt-8 sm:px-8">
+          <header className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-semibold tracking-[-0.03em]">Clientes</h1>
+              <p className="mt-1 text-sm text-foreground/60">Quem se cadastrou, quando, e como estão os projetos de cada um.</p>
             </div>
+            <button type="button" onClick={() => void loadClients()} disabled={refreshing} className="inline-flex h-9 items-center gap-2 rounded-lg border border-surface-border px-3 text-sm text-foreground/70 transition-colors hover:bg-foreground/[0.05] disabled:opacity-60">
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} /> Atualizar
+            </button>
+          </header>
 
-            {/* Painel lateral — Detalhes do cliente */}
-            <AnimatePresence>
-                {selectedClient && (
-                    <motion.div
-                        initial={{ opacity: 0, x: 40 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: 40 }}
-                        className="hidden lg:flex flex-1 flex-col h-full bg-background overflow-y-auto custom-scrollbar"
-                    >
-                        {/* Header do painel */}
-                        <div className="p-8 border-b border-surface-border flex items-start justify-between shrink-0">
-                            <div className="flex items-center gap-5">
-                                <div className="w-16 h-16 rounded-3xl bg-accent/10 border border-accent/15 flex items-center justify-center text-accent font-black text-3xl">
-                                    {selectedClient.name?.charAt(0).toUpperCase() || "?"}
-                                </div>
-                                <div>
-                                    <h2 className="text-2xl font-black text-foreground tracking-tight">{selectedClient.name || "Sem Nome"}</h2>
-                                    <div className={`mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[9px] font-black uppercase tracking-widest ${
-                                        selectedClient.role === 'admin' ? 'bg-accent/10 border-accent/20 text-accent' : 'bg-emerald-500/5 border-emerald-500/10 text-emerald-500'
-                                    }`}>
-                                        {selectedClient.role === 'admin' ? "Sócio Staff" : "Cliente Oficial"}
-                                    </div>
-                                </div>
-                            </div>
-                            <button
-                                id="close-client-panel-btn"
-                                onClick={() => setSelectedClient(null)}
-                                className="p-2 rounded-xl hover:bg-foreground/5 text-foreground/40 hover:text-foreground transition-colors cursor-pointer"
-                            >
-                                <X className="w-5 h-5" />
-                            </button>
-                        </div>
+          {loadError && <p role="alert" className="mt-6 rounded-xl border border-red-500/25 bg-red-500/5 p-4 text-sm text-red-600 dark:text-red-400">{loadError}</p>}
 
-                        <div className="p-8 flex flex-col gap-8">
-                            
-                            {/* Informações da conta */}
-                            <div className="bg-surface border border-surface-border rounded-2xl p-5 space-y-4">
-                                <h3 className="text-[10px] font-black uppercase tracking-[0.25em] text-foreground/40">Informações da Conta</h3>
-                                
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-3">
-                                        <Mail className="w-4 h-4 text-foreground/40" />
-                                        <span className="text-sm font-medium text-foreground">{selectedClient.email || "—"}</span>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-3">
-                                        <Calendar className="w-4 h-4 text-foreground/40" />
-                                        <span className="text-sm font-medium text-foreground">
-                                            {selectedClient.created_at 
-                                                ? `Cadastro em ${new Date(selectedClient.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}` 
-                                                : "—"}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="pt-3 border-t border-surface-border">
-                                    <p className="text-[10px] font-black text-foreground/30 uppercase tracking-[0.2em] mb-1.5">UID Completo</p>
-                                    <div className="flex items-center justify-between bg-background rounded-xl p-3 border border-surface-border">
-                                        <code className="text-xs font-mono text-foreground/60 truncate">{selectedClient.id}</code>
-                                        <button
-                                            id={`copy-uid-${selectedClient.id}`}
-                                            onClick={() => copyToClipboard(selectedClient.id, selectedClient.id)}
-                                            className="ml-3 p-1.5 hover:bg-foreground/10 rounded-lg transition-colors cursor-pointer text-foreground/40 hover:text-foreground shrink-0"
-                                        >
-                                            {copiedId === selectedClient.id ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Projetos do cliente */}
-                            <div>
-                                <div className="flex items-center justify-between mb-4">
-                                    <h3 className="text-[10px] font-black uppercase tracking-[0.25em] text-foreground/40 flex items-center gap-2">
-                                        <FolderKanban className="w-4 h-4" /> Projetos Ativos
-                                    </h3>
-                                    <span className="text-[10px] font-black text-foreground/30">{clientProjects.length} projeto(s)</span>
-                                </div>
-
-                                {projectsLoading ? (
-                                    <div className="flex items-center justify-center py-10">
-                                        <div className="w-6 h-6 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-                                    </div>
-                                ) : clientProjects.length === 0 ? (
-                                    <div className="bg-surface border border-surface-border rounded-2xl p-8 text-center">
-                                        <FolderKanban className="w-8 h-8 mx-auto mb-3 text-foreground/20" />
-                                        <p className="text-sm font-bold text-foreground/40">Nenhum projeto ativo</p>
-                                        <p className="text-xs text-foreground/30 mt-1">Este cliente ainda não possui projetos cadastrados.</p>
-                                    </div>
-                                ) : (
-                                    <div className="space-y-3">
-                                        {clientProjects.map((proj) => (
-                                            <div key={proj.id} className="bg-surface border border-surface-border rounded-2xl p-4 space-y-3">
-                                                <div className="flex items-start justify-between gap-3">
-                                                    <div className="flex-1 min-w-0">
-                                                        <div className="flex items-center gap-2 mb-1">
-                                                            <h4 className="font-bold text-sm text-foreground truncate">{proj.name}</h4>
-                                                            {proj.timeline_requested && (
-                                                                <span className="shrink-0 flex items-center gap-1 text-[9px] font-black uppercase tracking-widest text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">
-                                                                    <AlertTriangle className="w-2.5 h-2.5" /> Cronograma
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                        <div className="flex items-center gap-3 text-[10px] text-foreground/40 font-medium">
-                                                            <span className="font-mono">ID: {proj.id.substring(0, 12)}...</span>
-                                                            <button
-                                                                onClick={() => copyToClipboard(proj.id, proj.id)}
-                                                                className="hover:text-foreground transition-colors cursor-pointer"
-                                                            >
-                                                                {copiedId === proj.id ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                    <div className="shrink-0 text-right">
-                                                        <p className="text-lg font-black text-foreground">{proj.manual_progress || 0}%</p>
-                                                        <p className="text-[9px] text-foreground/40 font-bold uppercase">Progresso</p>
-                                                    </div>
-                                                </div>
-
-                                                {/* Barra de progresso */}
-                                                <div className="w-full h-1.5 bg-background rounded-full overflow-hidden">
-                                                    <div 
-                                                        className="h-full bg-accent rounded-full transition-all duration-500"
-                                                        style={{ width: `${proj.manual_progress || 0}%` }}
-                                                    />
-                                                </div>
-
-                                                <div className="flex gap-2 pt-1">
-                                                    <button
-                                                        id={`go-timeline-${proj.id}`}
-                                                        onClick={() => router.push(`/admin/timeline?project=${proj.id}`)}
-                                                        className="flex-1 py-2 bg-accent/10 text-accent border border-accent/20 rounded-xl text-[11px] font-black uppercase tracking-widest hover:bg-accent hover:text-white transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                                                    >
-                                                        <Clock className="w-3 h-3" /> Cronograma
-                                                    </button>
-                                                    {proj.deploy_url && proj.deploy_url !== 'susanoo-waiting.host' && (
-                                                        <a
-                                                            href={proj.deploy_url.startsWith('http') ? proj.deploy_url : `https://${proj.deploy_url}`}
-                                                            target="_blank"
-                                                            rel="noreferrer"
-                                                            className="px-3 py-2 bg-surface border border-surface-border rounded-xl text-foreground/50 hover:text-foreground hover:border-foreground/20 transition-all cursor-pointer flex items-center gap-1.5 text-[11px] font-black"
-                                                        >
-                                                            <ExternalLink className="w-3 h-3" />
-                                                        </a>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Ações perigosas */}
-                            <div className="pt-4 border-t border-surface-border">
-                                <button
-                                    id={`delete-client-${selectedClient.id}`}
-                                    onClick={() => handleDelete(selectedClient.id)}
-                                    className="flex items-center gap-2 text-sm font-bold text-red-500/60 hover:text-red-500 hover:bg-red-500/10 px-4 py-2.5 rounded-xl transition-all cursor-pointer w-full justify-center"
-                                >
-                                    <Trash2 className="w-4 h-4" /> Excluir Perfil
-                                </button>
-                            </div>
-                        </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-
-            {/* Estado vazio no painel direito (quando nenhum cliente selecionado) */}
-            {!selectedClient && !loading && (
-                <div className="hidden lg:flex flex-1 items-center justify-center text-center p-10 opacity-0">
+          <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 lg:col-span-1 lg:grid-cols-1">
+              <SpotlightCard className="p-5">
+                <div className="flex items-center justify-between text-[13px] text-foreground/60">Total de contas <Users className="h-4 w-4" /></div>
+                <p className="mt-2 text-3xl font-semibold tracking-tight"><CountUp value={clients.length} /></p>
+                <p className="mt-1 text-xs text-foreground/55">{stats.admins} {stats.admins === 1 ? "administrador" : "administradores"} entre elas</p>
+              </SpotlightCard>
+              <SpotlightCard className="p-5">
+                <div className="flex items-center justify-between text-[13px] text-foreground/60">Novos em 30 dias <UserPlus className="h-4 w-4" /></div>
+                <p className="mt-2 text-3xl font-semibold tracking-tight"><CountUp value={stats.recent} /></p>
+                <p className={`mt-1 text-xs ${growth === null ? "text-foreground/55" : growth >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
+                  {growth === null ? "Sem base de comparação" : `${growth >= 0 ? "+" : ""}${growth}% em relação aos 30 dias anteriores`}
+                </p>
+              </SpotlightCard>
+            </div>
+            <SpotlightCard className="p-6 lg:col-span-2">
+              <div className="flex items-baseline justify-between">
+                <div>
+                  <h2 className="text-sm font-medium">Cadastros por dia</h2>
+                  <p className="mt-0.5 text-xs text-foreground/55">Últimos 30 dias</p>
                 </div>
+                <span className="text-xs tabular-nums text-foreground/55">{stats.recent} no período</span>
+              </div>
+              <div className="mt-5"><BarChart data={stats.series} height={170} format={(n) => `${n} ${n === 1 ? "cadastro" : "cadastros"}`} /></div>
+            </SpotlightCard>
+          </div>
+
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div className="relative min-w-[240px] flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/45" />
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nome ou e-mail" aria-label="Buscar cliente" className="w-full rounded-lg border border-surface-border bg-surface py-2.5 pl-10 pr-3 text-sm placeholder:text-foreground/45 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20" />
+            </div>
+            <div role="tablist" aria-label="Filtrar clientes" className="flex gap-1 rounded-lg border border-surface-border bg-surface p-1">
+              {([["all", "Todos", clients.length], ["new", "Novos", stats.recent], ["admins", "Admins", stats.admins]] as const).map(([key, label, n]) => (
+                <button key={key} role="tab" aria-selected={filter === key} onClick={() => setFilter(key)} className={`relative rounded-md px-3 py-1.5 text-sm transition-colors ${filter === key ? "text-foreground" : "text-foreground/60 hover:text-foreground"}`}>
+                  {filter === key && <motion.span layoutId="client-filter" className="absolute inset-0 rounded-md bg-foreground/[0.08]" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
+                  <span className="relative">{label} <span className="tabular-nums text-foreground/50">{n}</span></span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-4 overflow-hidden rounded-2xl border border-surface-border bg-surface">
+            <div className="hidden grid-cols-[1fr_1fr_140px_110px] gap-4 border-b border-surface-border px-5 py-3 text-xs text-foreground/55 md:grid">
+              <span>Cliente</span><span>E-mail</span><span>Cadastro</span><span className="text-right">Tipo</span>
+            </div>
+            {list.length === 0 ? (
+              <div className="flex flex-col items-center px-6 py-16 text-center">
+                <UserPlus className="h-7 w-7 text-foreground/40" />
+                <p className="mt-3 text-sm font-medium">{query ? "Ninguém encontrado com essa busca" : "Nenhum cliente neste filtro"}</p>
+                {query && <button type="button" onClick={() => setQuery("")} className="mt-2 text-sm text-accent hover:underline">Limpar busca</button>}
+              </div>
+            ) : (
+              <ul className="divide-y divide-surface-border">
+                {list.map((c, i) => (
+                  <motion.li key={c.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: Math.min(i, 12) * 0.02 }}>
+                    <button type="button" onClick={() => void openClient(c)} className={`grid w-full grid-cols-[1fr_auto] items-center gap-4 px-5 py-3 text-left transition-colors hover:bg-foreground/[0.03] md:grid-cols-[1fr_1fr_140px_110px] ${selected?.id === c.id ? "bg-foreground/[0.04]" : ""}`}>
+                      <span className="flex min-w-0 items-center gap-3">
+                        <Avatar c={c} size="h-9 w-9 text-sm" />
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium">{c.name || "Sem nome"}</span>
+                          <span className="block truncate text-xs text-foreground/55 md:hidden">{c.email}</span>
+                        </span>
+                      </span>
+                      <span className="hidden truncate text-sm text-foreground/70 md:block">{c.email || "—"}</span>
+                      <span className="hidden text-sm text-foreground/70 md:block" title={shortDate(c.created_at)}>{relative(c.created_at)}</span>
+                      <span className="text-right">
+                        <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] ${c.role === "admin" ? "bg-accent/10 text-accent" : "bg-foreground/[0.06] text-foreground/70"}`}>{c.role === "admin" ? "Admin" : "Cliente"}</span>
+                      </span>
+                    </button>
+                  </motion.li>
+                ))}
+              </ul>
             )}
+          </div>
+          <p className="mt-3 text-xs text-foreground/50">{list.length} de {clients.length} contas</p>
         </div>
-    );
+
+        <AnimatePresence>
+          {selected && (
+            <>
+              <motion.div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSelected(null)} />
+              <motion.aside
+                role="dialog" aria-modal="true" aria-label={`Detalhes de ${selected.name || "cliente"}`}
+                initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ type: "spring", damping: 32, stiffness: 320 }}
+                className="custom-scrollbar fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col overflow-y-auto border-l border-surface-border bg-background shadow-2xl"
+              >
+                <div className="flex items-start justify-between gap-4 border-b border-surface-border p-6">
+                  <div className="flex min-w-0 items-center gap-4">
+                    <Avatar c={selected} size="h-14 w-14 text-lg" />
+                    <div className="min-w-0">
+                      <h2 className="truncate text-lg font-semibold">{selected.name || "Sem nome"}</h2>
+                      <p className="text-xs text-foreground/55">{selected.role === "admin" ? "Administrador" : "Cliente"} · desde {shortDate(selected.created_at)}</p>
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => setSelected(null)} aria-label="Fechar" className="flex h-8 w-8 items-center justify-center rounded-lg text-foreground/60 hover:bg-foreground/[0.06] hover:text-foreground"><X className="h-4 w-4" /></button>
+                </div>
+
+                <div className="space-y-6 p-6">
+                  <div className="flex gap-2">
+                    <Link href="/admin/chat" className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-lg bg-accent text-sm font-medium text-white hover:opacity-90"><MessageSquareText className="h-4 w-4" /> Conversar</Link>
+                    {selected.email && <a href={`mailto:${selected.email}`} className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-surface-border px-3 text-sm text-foreground/75 hover:bg-foreground/[0.05]"><Mail className="h-4 w-4" /> E-mail</a>}
+                  </div>
+
+                  <dl className="space-y-3 rounded-xl border border-surface-border p-4 text-sm">
+                    <div className="flex items-center gap-3"><Mail className="h-4 w-4 text-foreground/50" /><dd className="min-w-0 flex-1 truncate">{selected.email || "—"}</dd>
+                      {selected.email && <button type="button" onClick={() => copy(selected.email!)} aria-label="Copiar e-mail" className="text-foreground/50 hover:text-foreground">{copied === selected.email ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}</button>}
+                    </div>
+                    <div className="flex items-center gap-3"><Calendar className="h-4 w-4 text-foreground/50" /><dd>Cadastro {relative(selected.created_at)} ({shortDate(selected.created_at)})</dd></div>
+                    <div className="flex items-center gap-3 border-t border-surface-border pt-3"><dt className="text-xs text-foreground/55">ID</dt><dd className="min-w-0 flex-1 truncate font-mono text-xs text-foreground/65">{selected.id}</dd>
+                      <button type="button" onClick={() => copy(selected.id)} aria-label="Copiar ID" className="text-foreground/50 hover:text-foreground">{copied === selected.id ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}</button>
+                    </div>
+                  </dl>
+
+                  <section>
+                    <div className="mb-3 flex items-center justify-between">
+                      <h3 className="flex items-center gap-2 text-sm font-medium"><FolderKanban className="h-4 w-4 text-foreground/55" /> Projetos</h3>
+                      <span className="text-xs text-foreground/55">{projectsError ? "—" : `${projects.length}`}</span>
+                    </div>
+                    {pendingTimelines > 0 && <p className="mb-3 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">{pendingTimelines} {pendingTimelines === 1 ? "projeto pediu" : "projetos pediram"} cronograma e ainda não têm etapas.</p>}
+                    {projectsLoading ? (
+                      <div role="status" aria-label="Carregando projetos" className="space-y-3">{[0, 1].map((i) => <div key={i} className="rounded-xl border border-surface-border p-4"><Skeleton className="h-4 w-2/3" /><Skeleton className="mt-3 h-2 w-full" /></div>)}</div>
+                    ) : projectsError ? (
+                      <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/5 p-4 text-sm text-red-600 dark:text-red-400">{projectsError} <button type="button" onClick={() => void openClient(selected)} className="underline">Tentar de novo</button></p>
+                    ) : projects.length === 0 ? (
+                      <p className="rounded-xl border border-dashed border-surface-border p-6 text-center text-sm text-foreground/55">Este cliente ainda não comprou nenhum site.</p>
+                    ) : (
+                      <ul className="space-y-3">
+                        {projects.map((p) => {
+                          const st = projectStage(p, p.task_progress?.hasTasks, p.task_progress?.progressPercent);
+                          const pct = p.task_progress?.hasTasks ? p.task_progress.progressPercent : 0;
+                          const url = p.deploy_url && p.deploy_url !== "susanoo-waiting.host" ? (p.deploy_url.startsWith("http") ? p.deploy_url : `https://${p.deploy_url}`) : null;
+                          return (
+                            <li key={p.id} className="rounded-xl border border-surface-border p-4">
+                              <div className="flex items-start justify-between gap-3">
+                                <p className="min-w-0 flex-1 truncate text-sm font-medium">{p.name}</p>
+                                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[11px] text-foreground/75">
+                                  <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: STAGE_COLORS[st] }} />{PROJECT_STAGES[st]!.label}
+                                </span>
+                              </div>
+                              <div className="mt-3 flex items-center gap-3">
+                                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/[0.07]"><motion.div className="h-full rounded-full bg-accent" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.8 }} /></div>
+                                <span className="text-xs tabular-nums text-foreground/60">{p.task_progress?.hasTasks ? `${p.task_progress.completedTasks}/${p.task_progress.totalTasks} tarefas` : "Sem tarefas"}</span>
+                              </div>
+                              <div className="mt-3 flex gap-2">
+                                <Link href={`/admin/timeline?project=${p.id}`} className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border px-2.5 py-1.5 text-xs text-foreground/75 hover:bg-foreground/[0.05]"><Clock className="h-3.5 w-3.5" /> Cronograma</Link>
+                                {url && <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border px-2.5 py-1.5 text-xs text-foreground/75 hover:bg-foreground/[0.05]"><ExternalLink className="h-3.5 w-3.5" /> Ver site</a>}
+                                <button type="button" onClick={() => copy(p.id)} className="ml-auto inline-flex items-center gap-1 text-xs text-foreground/50 hover:text-foreground">{copied === p.id ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />} ID</button>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </section>
+                  <Link href="/admin/deploy" className="inline-flex items-center gap-1 text-xs text-foreground/60 hover:text-foreground">Abrir Publicação <ArrowUpRight className="h-3 w-3" /></Link>
+                </div>
+              </motion.aside>
+            </>
+          )}
+        </AnimatePresence>
+      </div>
+    </MotionConfig>
+  );
 }

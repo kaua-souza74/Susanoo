@@ -26,6 +26,7 @@ import {
 import { getServiceById, isServiceId } from "@/lib/mercadopago/services";
 import { PaymentPersistenceConfigurationError } from "@/lib/mercadopago/supabase-admin";
 import type { BrickPaymentResponse } from "@/lib/mercadopago/types";
+import { rejectPaymentInReadOnlyDevelopment } from "@/lib/mercadopago/development-guard";
 
 export const runtime = "nodejs";
 
@@ -33,6 +34,9 @@ const MAX_REQUEST_BYTES = 4_096;
 const SANDBOX_CARD_PAYER_EMAIL = "test@testuser.com";
 
 export async function POST(request: Request) {
+  const disabled = rejectPaymentInReadOnlyDevelopment();
+  if (disabled) return disabled;
+
   if (!isJsonRequest(request)) {
     return errorResponse("Content-Type deve ser application/json.", 415);
   }

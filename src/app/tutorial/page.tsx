@@ -5,20 +5,20 @@ import { motion } from "framer-motion";
 import { ArrowDown, ArrowRight, ClipboardPenLine, MessageSquareText, MonitorSmartphone, Rocket, SearchCheck } from "lucide-react";
 
 const journey = [
-  ["Descoberta", "Você conta a visão do seu negócio", "Começamos com uma conversa simples: objetivo, público, referências e o que precisa mudar para a sua marca avançar.", ClipboardPenLine],
-  ["Direção", "Transformamos a ideia em um plano", "Você recebe uma proposta com escopo, investimento e prazo. Nada segue em frente sem alinhamento claro.", SearchCheck],
-  ["Construção", "O projeto toma forma com você por perto", "Acompanhe entregas, centralize feedbacks e veja cada decisão se converter em uma presença digital consistente.", MessageSquareText],
-  ["Lançamento", "Publicamos quando tudo estiver pronto", "Revisamos os detalhes e colocamos seu site no ar com qualidade técnica para funcionar em qualquer tela.", MonitorSmartphone],
+  ["Conversa", "Primeiro, entendemos o que você precisa", "Falamos sobre seu objetivo, seu público, suas referências e o que espera mudar com o projeto.", ClipboardPenLine],
+  ["Plano", "Você aprova o plano antes de começarmos", "A Susanoo apresenta o que será feito, o investimento e o prazo. O trabalho começa depois que tudo estiver alinhado.", SearchCheck],
+  ["Desenvolvimento", "Você acompanha o projeto de perto", "Veja o andamento, converse com a equipe e envie seus comentários pelo painel da plataforma.", MessageSquareText],
+  ["Publicação", "Seu site vai ao ar depois da revisão", "Você recebe uma versão para revisar. Depois da sua aprovação, o profissional publica o site.", MonitorSmartphone],
 ] as const;
 
 export default function TutorialPage() {
   return <main className="min-h-screen bg-background text-foreground">
     <section className="border-b border-surface-border px-5 pb-20 pt-32 md:px-10 md:pb-28 md:pt-44">
       <div className="mx-auto max-w-7xl">
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-12 flex items-center gap-4"><span className="h-px w-12 bg-accent" /><span className="text-xs font-black uppercase tracking-[0.3em] text-accent">O processo Susanoo</span></motion.div>
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-12 flex items-center gap-4"><span className="h-px w-12 bg-accent" /><span className="text-xs font-black uppercase tracking-[0.3em] text-accent">Como funciona</span></motion.div>
         <div className="grid gap-10 lg:grid-cols-12 lg:items-end">
-          <motion.h1 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="text-5xl font-black uppercase italic leading-[0.88] tracking-tighter md:text-7xl lg:col-span-8 lg:text-8xl">Sem mistério.<br />Só um caminho <span className="text-accent">bem feito.</span></motion.h1>
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="lg:col-span-4 lg:pb-2"><p className="text-base font-bold leading-relaxed text-foreground/55">Você participa das decisões importantes; a Susanoo cuida da complexidade de transformar a sua ideia em resultado.</p><div className="mt-7 flex items-center gap-3 text-xs font-black uppercase tracking-[0.2em] text-foreground/45">Role para conhecer <ArrowDown className="h-4 w-4 text-accent" /></div></motion.div>
+          <motion.h1 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="text-5xl font-black uppercase italic leading-[0.88] tracking-tighter md:text-7xl lg:col-span-8 lg:text-8xl">Você sabe o que acontece <span className="text-accent">em cada etapa.</span></motion.h1>
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="lg:col-span-4 lg:pb-2"><p className="text-base font-bold leading-relaxed text-foreground/55">Você conta o que precisa e participa das decisões. A Susanoo organiza o trabalho e explica o próximo passo, da primeira conversa à publicação.</p><div className="mt-7 flex items-center gap-3 text-xs font-black uppercase tracking-[0.2em] text-foreground/45">Veja como funciona <ArrowDown className="h-4 w-4 text-accent" /></div></motion.div>
         </div>
       </div>
     </section>
@@ -34,8 +34,8 @@ export default function TutorialPage() {
       </div>
     </section>
 
-    <section className="border-y border-surface-border bg-foreground px-5 py-16 text-background md:px-10 md:py-24"><div className="mx-auto grid max-w-7xl gap-10 md:grid-cols-[1fr_auto] md:items-center"><div><p className="text-xs font-black uppercase tracking-[0.25em] text-accent">Depois do lançamento</p><h2 className="mt-5 max-w-3xl text-4xl font-black uppercase italic leading-none tracking-tighter md:text-6xl">Seu site não é o fim. É a nova base para crescer.</h2></div><Rocket className="h-16 w-16 text-accent md:h-24 md:w-24" /></div></section>
+    <section className="border-y border-surface-border bg-foreground px-5 py-16 text-background md:px-10 md:py-24"><div className="mx-auto grid max-w-7xl gap-10 md:grid-cols-[1fr_auto] md:items-center"><div><p className="text-xs font-black uppercase tracking-[0.25em] text-accent">Depois da publicação</p><h2 className="mt-5 max-w-3xl text-4xl font-black uppercase italic leading-none tracking-tighter md:text-6xl">Seu site no ar, com os próximos passos claros.</h2></div><Rocket className="h-16 w-16 text-accent md:h-24 md:w-24" /></div></section>
 
-    <section className="px-5 py-20 md:px-10 md:py-28"><div className="mx-auto flex max-w-7xl flex-col justify-between gap-8 border-l-2 border-accent pl-7 md:flex-row md:items-end md:pl-10"><div><p className="text-xs font-black uppercase tracking-[0.25em] text-accent">Seu próximo passo</p><h2 className="mt-4 text-3xl font-black uppercase italic tracking-tighter md:text-5xl">Vamos conversar sobre sua ideia?</h2></div><Link href="/register?role=client" className="group inline-flex w-fit items-center gap-3 rounded-full bg-accent px-7 py-4 text-sm font-black text-white shadow-xl shadow-accent/25 transition-transform hover:scale-105">Começar agora <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link></div></section>
+    <section className="px-5 py-20 md:px-10 md:py-28"><div className="mx-auto flex max-w-7xl flex-col justify-between gap-8 border-l-2 border-accent pl-7 md:flex-row md:items-end md:pl-10"><div><p className="text-xs font-black uppercase tracking-[0.25em] text-accent">Seu próximo passo</p><h2 className="mt-4 text-3xl font-black uppercase italic tracking-tighter md:text-5xl">Vamos começar pelo que você precisa?</h2></div><Link href="/register?role=client" className="group inline-flex w-fit items-center gap-3 rounded-full bg-accent px-7 py-4 text-sm font-black text-white shadow-xl shadow-accent/25 transition-transform hover:scale-105">Criar conta e começar <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link></div></section>
   </main>;
 }

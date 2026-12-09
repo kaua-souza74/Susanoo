@@ -104,7 +104,7 @@ ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS manual_progress INTEGER DEF
 ---
 
 ## 🔐 Segurança (RLS)
-Durante o desenvolvimento, o **Row Level Security (RLS)** está desabilitado para agilizar a prototipagem. Antes de ir para produção, é altamente recomendável reativar e configurar as políticas no Supabase.
+Mantenha o **Row Level Security (RLS)** ativo em desenvolvimento, homologação e produção. Use as permissões e policies do banco para restringir os dados de cada conta. Valide as migrações em um ambiente separado antes de aplicá-las em produção.
 
 ---
 

@@ -1,0 +1,10 @@
+# Keep local references, test fixtures, and Supabase migrations out of the app upload.
+docs/
+tmp/
+tests/
+supabase/
+node_modules/
+public/brand/explorations/
+*.sql
+*.md
+test-db.js

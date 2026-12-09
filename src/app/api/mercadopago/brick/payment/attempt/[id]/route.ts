@@ -7,6 +7,7 @@ import {
 } from "@/lib/mercadopago/payment-orders";
 import { PaymentPersistenceConfigurationError } from "@/lib/mercadopago/supabase-admin";
 import type { CardAttemptStatusResponse } from "@/lib/mercadopago/types";
+import { rejectPaymentInReadOnlyDevelopment } from "@/lib/mercadopago/development-guard";
 
 export const runtime = "nodejs";
 
@@ -17,6 +18,9 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  const disabled = rejectPaymentInReadOnlyDevelopment();
+  if (disabled) return disabled;
+
   const payer = await getAuthenticatedPayer(
     request.headers.get("authorization"),
   );

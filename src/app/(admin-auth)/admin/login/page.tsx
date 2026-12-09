@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { establishAdminSession } from "@/lib/admin/session-client";
 import { ShieldAlert, KeyRound } from "lucide-react";
 import { motion } from "framer-motion";
 
@@ -16,11 +17,7 @@ export default function AdminLogin() {
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error || !data.session) throw new Error("unauthorized");
-      const response = await fetch("/api/admin/session", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${data.session.access_token}` },
-      });
-      if (!response.ok) throw new Error("unauthorized");
+      await establishAdminSession(data.session.access_token);
       window.location.assign("/admin");
     } catch {
       alert("Acesso administrativo não autorizado ou credenciais inválidas.");

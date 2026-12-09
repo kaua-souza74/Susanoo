@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { normalizeProfileRole } from "@/lib/commerce/account-role";
 
 export type AccountType = "Comércio" | "Desenvolvedor";
 
@@ -16,7 +17,17 @@ async function getSessionUser() {
 
 export async function getAuthenticatedAccountType(): Promise<AccountType> {
   const user = await getSessionUser();
-  return user?.user_metadata?.role === "developer" ? "Desenvolvedor" : "Comércio";
+  if (!user) return "Comércio";
+  try {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+    return !error && normalizeProfileRole(data?.role) === "developer" ? "Desenvolvedor" : "Comércio";
+  } catch {
+    return "Comércio";
+  }
 }
 
 export async function getAccountStorageKey(name: string) {

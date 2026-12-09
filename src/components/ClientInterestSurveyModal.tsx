@@ -48,6 +48,7 @@ export function ClientInterestSurveyModal({ viewCount, hasPurchased, onClose }: 
   const [customNotes, setCustomNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     // Checa se já respondeu recentemente no localStorage
@@ -74,6 +75,7 @@ export function ClientInterestSurveyModal({ viewCount, hasPurchased, onClose }: 
     if (!segment || !siteType) return;
 
     setSubmitting(true);
+    setSubmitError(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const user = session?.user;
@@ -85,12 +87,12 @@ export function ClientInterestSurveyModal({ viewCount, hasPurchased, onClose }: 
         segment,
         site_type: siteType,
         technologies: selectedTechs,
-        custom_notes: customNotes.trim() || null,
-        created_at: new Date().toISOString()
+        custom_notes: customNotes.trim() || null
       };
 
       // Tenta gravar no banco
-      await supabase.from("client_interests").insert([payload]);
+      const { error } = await supabase.from("client_interests").insert([payload]);
+      if (error) throw error;
 
       // Salva localmente para não incomodar novamente
       localStorage.setItem("susanoo_survey_answered", "true");
@@ -100,15 +102,8 @@ export function ClientInterestSurveyModal({ viewCount, hasPurchased, onClose }: 
         setIsOpen(false);
         if (onClose) onClose();
       }, 2500);
-    } catch (err) {
-      console.error("Erro ao enviar interesse:", err);
-      // Fallback local
-      localStorage.setItem("susanoo_survey_answered", "true");
-      setSubmitted(true);
-      setTimeout(() => {
-        setIsOpen(false);
-        if (onClose) onClose();
-      }, 2500);
+    } catch {
+      setSubmitError("Não foi possível enviar suas preferências. Sua resposta não foi registrada. Tente novamente mais tarde.");
     } finally {
       setSubmitting(false);
     }
@@ -134,7 +129,7 @@ export function ClientInterestSurveyModal({ viewCount, hasPurchased, onClose }: 
           {/* Botão Fechar */}
           <button
             onClick={handleDismiss}
-            className="absolute top-5 right-5 p-2 rounded-full hover:bg-surface-border text-foreground/40 hover:text-foreground transition-colors cursor-pointer"
+            className="absolute top-5 right-5 p-2 rounded-full hover:bg-surface-border text-foreground/55 hover:text-foreground transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -146,11 +141,12 @@ export function ClientInterestSurveyModal({ viewCount, hasPurchased, onClose }: 
               </div>
               <h3 className="text-xl font-bold text-foreground">Obrigado pelo seu feedback!</h3>
               <p className="text-xs text-foreground/60 max-w-sm leading-relaxed">
-                Nossos desenvolvedores já foram notificados. Em breve você verá novas opções pensadas exatamente para o seu segmento!
+                Suas preferências foram registradas para ajudar a orientar novas opções do catálogo.
               </p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-6">
+              {submitError && <p role="alert" className="rounded-xl border border-red-500/30 p-3 text-sm text-red-500">{submitError}</p>}
               <div>
                 <span className="text-[10px] font-black uppercase tracking-widest text-accent flex items-center gap-1 mb-1">
                   <Lightbulb className="w-3.5 h-3.5" /> Encontre o Site Ideal
@@ -158,7 +154,7 @@ export function ClientInterestSurveyModal({ viewCount, hasPurchased, onClose }: 
                 <h3 className="text-xl font-black text-foreground">
                   Não encontrou o que procurava?
                 </h3>
-                <p className="text-xs text-foreground/50 mt-1 leading-relaxed">
+                <p className="text-xs text-foreground/65 mt-1 leading-relaxed">
                   Conte-nos qual o seu ramo e o que você precisa. Vamos conectar você aos melhores desenvolvedores da Susanoo!
                 </p>
               </div>
@@ -246,7 +242,7 @@ export function ClientInterestSurveyModal({ viewCount, hasPurchased, onClose }: 
                   onChange={(e) => setCustomNotes(e.target.value)}
                   placeholder="Ex: Quero um site para minha barbearia com integração de agendamento e fotos dos cortes..."
                   rows={2}
-                  className="w-full p-3 rounded-xl bg-background border border-surface-border text-xs text-foreground placeholder:text-foreground/30 focus:outline-none focus:border-accent transition-colors resize-none"
+                  className="w-full p-3 rounded-xl bg-background border border-surface-border text-xs text-foreground placeholder:text-foreground/45 focus:outline-none focus:border-accent transition-colors resize-none"
                 />
               </div>
 
@@ -255,7 +251,7 @@ export function ClientInterestSurveyModal({ viewCount, hasPurchased, onClose }: 
                 <button
                   type="button"
                   onClick={handleDismiss}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-foreground/50 hover:text-foreground transition-colors cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-foreground/65 hover:text-foreground transition-colors cursor-pointer"
                 >
                   Agora não
                 </button>

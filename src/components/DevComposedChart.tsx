@@ -89,7 +89,7 @@ export function DevComposedChart({ customData }: { customData?: DataPoint[] }) {
           <h3 className="text-base font-bold text-foreground">
             Faturamento e Entregas
           </h3>
-          <p className="text-xs text-foreground/50 mt-0.5">
+          <p className="text-xs text-foreground/65 mt-0.5">
             {hasRealRevenue 
               ? "Volume de projetos concluídos e receita acumulada em tempo real" 
               : "Histórico de vendas conectado ao banco de dados"}
@@ -115,7 +115,7 @@ export function DevComposedChart({ customData }: { customData?: DataPoint[] }) {
                 className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
                   activeRange === range 
                     ? "bg-foreground text-background" 
-                    : "text-foreground/50 hover:text-foreground"
+                    : "text-foreground/65 hover:text-foreground"
                 }`}
               >
                 {range}
@@ -128,17 +128,17 @@ export function DevComposedChart({ customData }: { customData?: DataPoint[] }) {
       {/* Indicador Minimalista do Ponto Selecionado */}
       <div className="flex items-center gap-6 mb-4 text-xs">
         <div>
-          <span className="text-foreground/40 font-medium">Período: </span>
+          <span className="text-foreground/55 font-medium">Período: </span>
           <strong className="text-foreground font-bold">{activePoint?.label || "Hoje"}</strong>
         </div>
         <div>
-          <span className="text-foreground/40 font-medium">Faturamento: </span>
+          <span className="text-foreground/55 font-medium">Faturamento: </span>
           <strong className="text-foreground font-bold">
             R$ {(activePoint?.revenue || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
           </strong>
         </div>
         <div>
-          <span className="text-foreground/40 font-medium">Entregas: </span>
+          <span className="text-foreground/55 font-medium">Entregas: </span>
           <strong className="text-foreground font-bold">{activePoint?.units || 0} projetos</strong>
         </div>
       </div>
@@ -260,7 +260,7 @@ export function DevComposedChart({ customData }: { customData?: DataPoint[] }) {
       </div>
 
       {!hasRealRevenue && (
-        <div className="mt-3 pt-3 border-t border-surface-border flex items-center justify-between text-[11px] text-foreground/40 font-medium">
+        <div className="mt-3 pt-3 border-t border-surface-border flex items-center justify-between text-[11px] text-foreground/55 font-medium">
           <span>Nenhum faturamento registrado ainda no banco de dados.</span>
           <span>O gráfico atualizará automaticamente com suas vendas</span>
         </div>

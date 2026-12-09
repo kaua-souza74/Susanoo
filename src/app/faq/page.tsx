@@ -6,56 +6,56 @@ import { useRouter } from "next/navigation";
 
 const FAQ_ITEMS = [
   {
-    category: "Geral & Pagamentos",
+    category: "Projetos e pagamentos",
     icon: CreditCard,
     questions: [
       {
-        q: "Como funciona o cronograma do meu projeto?",
-        a: "O cronograma detalhado de entrega é liberado automaticamente na sua conta assim que o pagamento do projeto ou template for confirmado no checkout. Você pode acompanhar todas as etapas de briefing, design de interface (UI), desenvolvimento e deploy em tempo real pelo seu painel do cliente."
+        q: "Onde acompanho o andamento do projeto?",
+        a: "Depois que o pagamento for confirmado, o cronograma aparece no seu painel. Você pode consultar as etapas, as tarefas e o que já foi concluído."
       },
       {
-        q: "Quais são os métodos de pagamento aceitos?",
-        a: "Aceitamos pagamentos via PIX (com liberação e ativação imediata) e Cartão de Crédito (com processamento seguro e opção de parcelamento). Toda a transação é processada em um ambiente criptografado e seguro com garantia Susanoo."
+        q: "Como posso pagar?",
+        a: "Você pode pagar por Pix ou cartão de crédito. No checkout, aparecem as opções de parcelamento disponíveis. A confirmação do Pix libera o projeto automaticamente."
       },
       {
-        q: "O que são templates vs. sites prontos na Susanoo?",
-        a: "Os templates são bases estruturadas premium prontas para personalização rápida, ideais para início imediato. Já os sites prontos ou projetos sob demanda são desenvolvimentos sob medida realizados por desenvolvedores e designers profissionais selecionados na nossa plataforma."
+        q: "Qual é a diferença entre template, site pronto e projeto sob medida?",
+        a: "Um template é uma base que pode ser personalizada. Um site pronto já foi criado e pode ser adquirido como está. No projeto sob medida, você conversa com um profissional para criar um site alinhado ao que seu negócio precisa."
       }
     ]
   },
   {
-    category: "Desenvolvimento & Acompanhamento",
+    category: "Etapas e acompanhamento",
     icon: Sparkles,
     questions: [
       {
-        q: "Como faço para conversar com o desenvolvedor responsável?",
-        a: "Pelo seu painel do cliente, acesse a aba 'Chat' ou vá na seção de 'Profissionais' para iniciar uma conversa direta por mensagem com o desenvolvedor do seu projeto. O suporte e acompanhamento são integrados e transparentes."
+        q: "Como converso com o profissional do meu projeto?",
+        a: "Abra o Chat no painel do cliente para enviar uma mensagem ao profissional responsável. Você também pode conhecer profissionais pela seção 'Profissionais'."
       },
       {
-        q: "Como funciona o Acompanhamento de Progresso e Tarefas?",
-        a: "Na central de Progresso Integrado, você tem acesso ao cronograma de marcos e ao quadro de tarefas em tempo real divididas em 'A Fazer', 'Em Produção' e 'Concluído'. Isso garante total transparência sobre cada etapa do desenvolvimento do seu site."
+        q: "Como acompanho as tarefas do meu site?",
+        a: "No painel, você consulta o cronograma e vê as tarefas por etapa: 'A Fazer', 'Em Produção' e 'Concluído'. Assim, fica mais fácil saber o que já foi feito e o que vem depois."
       },
       {
-        q: "Como funciona a publicação (deploy) do meu site?",
-        a: "Quando o desenvolvimento é concluído, o desenvolvedor publica o site e ele passa por uma homologação. Você receberá uma URL de demonstração e, após aprovar, o site é publicado definitivamente no ambiente de produção com alta performance."
+        q: "O que acontece antes de meu site ser publicado?",
+        a: "Quando o desenvolvimento termina, você recebe um link para revisar o site. Depois da sua aprovação, o profissional publica a versão final."
       }
     ]
   },
   {
-    category: "Tecnologia & Suporte",
+    category: "Publicação e suporte",
     icon: ShieldCheck,
     questions: [
       {
-        q: "Os sites possuem otimização para SEO e Google?",
-        a: "Sim! Todos os projetos desenvolvidos na Susanoo utilizam Next.js e TailwindCSS de última geração, garantindo nota máxima no Google Lighthouse, carregamento ultrarápido e melhor ranqueamento orgânico."
+        q: "Meu site vai aparecer no Google?",
+        a: "O site pode ser estruturado com boas práticas de SEO, como títulos claros e conteúdo organizado. Isso ajuda o Google a entender suas páginas, mas não garante uma posição específica. O resultado também depende do conteúdo, da concorrência e de outros fatores."
       },
       {
-        q: "Tenho direito a suporte pós-lançamento?",
-        a: "Sim, oferecemos suporte técnico e de deploys por 7 dias após a entrega do projeto para corrigir qualquer dúvida ou ajuste inicial sem custos adicionais."
+        q: "Por quanto tempo posso pedir ajuda depois da publicação?",
+        a: "Você tem 7 dias após a entrega para pedir suporte técnico e ajuda com dúvidas ou ajustes iniciais, sem custo adicional."
       },
       {
-        q: "Como a Susanoo garante a entrega do meu projeto?",
-        a: "Nossa plataforma retém o valor pago de forma segura. O desenvolvedor só recebe o pagamento final quando você homologar o site e confirmar que todas as etapas foram concluídas com sucesso."
+        q: "Quando o profissional recebe o pagamento?",
+        a: "O valor fica retido pela plataforma até você revisar o site e confirmar que as etapas combinadas foram concluídas. Depois, o pagamento é liberado ao profissional."
       }
     ]
   }
@@ -92,12 +92,12 @@ export default function FAQPage() {
 
         {/* Título Principal */}
         <div className="text-center md:text-left mb-12">
-          <span className="text-xs font-black uppercase tracking-[0.24em] text-accent mb-3 block">FAQ & Dúvidas</span>
+          <span className="text-xs font-black uppercase tracking-[0.24em] text-accent mb-3 block">Perguntas frequentes</span>
           <h1 className="text-4xl md:text-5xl lg:text-6xl font-black uppercase italic tracking-tighter mb-4">
             Como podemos ajudar?
           </h1>
           <p className="text-base md:text-lg text-foreground/50 font-bold max-w-2xl leading-relaxed italic border-l-4 border-accent pl-4">
-            Tire suas dúvidas sobre o funcionamento da Susanoo, liberação de cronogramas, pagamentos, dezenas de ferramentas e suporte.
+            Encontre respostas sobre projetos, pagamentos, publicação e suporte. Se ainda tiver dúvidas, fale com a equipe.
           </p>
         </div>
 
@@ -108,7 +108,7 @@ export default function FAQPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Digite sua dúvida ou palavra-chave (Ex: cronograma, pagamento)..."
+            placeholder="O que você quer saber? Ex.: prazo, pagamento..."
             className="w-full bg-surface border border-surface-border rounded-2xl py-4.5 pl-14 pr-6 text-[15px] font-medium text-foreground focus:border-accent/50 focus:outline-none transition-all placeholder:text-foreground/25 shadow-sm"
           />
         </div>
@@ -174,8 +174,8 @@ export default function FAQPage() {
           ) : (
             <div className="py-16 text-center border border-dashed border-surface-border rounded-2xl">
               <HelpCircle className="w-12 h-12 text-foreground/20 mx-auto mb-4" />
-              <h3 className="text-lg font-bold text-foreground/45">Nenhum resultado encontrado</h3>
-              <p className="text-sm text-foreground/30 mt-1">Tente buscar por termos mais simples.</p>
+              <h3 className="text-lg font-bold text-foreground/45">Não encontrei essa dúvida</h3>
+              <p className="text-sm text-foreground/30 mt-1">Tente buscar por uma palavra mais simples.</p>
             </div>
           )}
         </div>

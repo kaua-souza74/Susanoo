@@ -153,39 +153,47 @@ export async function syncPaymentOrderFromProvider(
   paymentOrder: PaymentOrder,
   snapshot: MercadoPagoOrderSnapshot,
 ): Promise<PaymentOrder> {
-  if (snapshot.externalReference !== paymentOrder.externalReference) {
-    throw new PaymentOrderMismatchError();
+  const supabase = getSupabaseAdminClient();
+  let current = paymentOrder;
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (
+      snapshot.externalReference !== current.externalReference ||
+      (current.providerOrderId && current.providerOrderId !== snapshot.providerOrderId)
+    ) {
+      throw new PaymentOrderMismatchError();
+    }
+
+    if (!canApplyPaymentStatus(current.status, snapshot.status)) return current;
+
+    const now = new Date().toISOString();
+    const update = supabase
+      .from("payment_orders")
+      .update({
+        provider_order_id: snapshot.providerOrderId,
+        status: snapshot.status,
+        provider_status: snapshot.providerStatus,
+        status_detail: snapshot.providerStatusDetail,
+        approved_at: current.approvedAt ?? (snapshot.status === "approved" ? now : null),
+        updated_at: now,
+      })
+      .eq("id", current.id)
+      .eq("status", current.status);
+    const guardedUpdate = current.providerOrderId === null
+      ? update.is("provider_order_id", null)
+      : update.eq("provider_order_id", current.providerOrderId);
+    const { data, error } = await guardedUpdate.select(paymentOrderColumns).maybeSingle();
+
+    if (error) throw new PaymentOrderPersistenceError();
+    if (data) return mapPaymentOrder(data);
+
+    // The webhook and the checkout poll can race. Recheck the persisted state.
+    const latest = await findPaymentOrderByExternalReference(current.externalReference);
+    if (latest?.id !== current.id) throw new PaymentOrderPersistenceError();
+    current = latest;
   }
-  if (
-    paymentOrder.providerOrderId &&
-    paymentOrder.providerOrderId !== snapshot.providerOrderId
-  ) {
-    throw new PaymentOrderMismatchError();
-  }
 
-  const nextStatus = canApplyPaymentStatus(paymentOrder.status, snapshot.status)
-    ? snapshot.status
-    : paymentOrder.status;
-  const approvedAt =
-    paymentOrder.approvedAt ??
-    (nextStatus === "approved" ? new Date().toISOString() : null);
-
-  const { data, error } = await getSupabaseAdminClient()
-    .from("payment_orders")
-    .update({
-      provider_order_id: snapshot.providerOrderId,
-      status: nextStatus,
-      provider_status: snapshot.providerStatus,
-      status_detail: snapshot.providerStatusDetail,
-      approved_at: approvedAt,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", paymentOrder.id)
-    .select(paymentOrderColumns)
-    .single();
-
-  if (error || !data) throw new PaymentOrderPersistenceError();
-  return mapPaymentOrder(data);
+  throw new PaymentOrderPersistenceError();
 }
 
 function mapPaymentOrder(value: unknown): PaymentOrder {

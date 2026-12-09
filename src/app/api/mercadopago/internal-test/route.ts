@@ -4,11 +4,15 @@ import { getAuthenticatedPayer } from "@/lib/mercadopago/auth";
 import { canPurchaseService } from "@/lib/mercadopago/service-access";
 import { formatPriceInBRL, getServiceById } from "@/lib/mercadopago/services";
 import type { InternalCheckoutConfiguration } from "@/lib/mercadopago/types";
+import { rejectPaymentInReadOnlyDevelopment } from "@/lib/mercadopago/development-guard";
 
 export const runtime = "nodejs";
 
 // Read-only authorization/configuration; this endpoint never creates a payment.
 export async function GET(request: Request) {
+  const disabled = rejectPaymentInReadOnlyDevelopment();
+  if (disabled) return disabled;
+
   const payer = await getAuthenticatedPayer(request.headers.get("authorization"));
   if (!payer) {
     return response({ error: "Entre na sua conta para acessar o teste interno." }, 401);

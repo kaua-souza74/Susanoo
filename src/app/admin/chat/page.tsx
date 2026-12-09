@@ -1,42 +1,56 @@
 "use client";
+import { ProgressiveImage } from "@/components/ui/progressive-image";
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/lib/supabase";
-import { 
-    Send, 
-    Search, 
-    Users, 
-    Phone, 
-    Video, 
-    MoreHorizontal, 
-    Hash, 
-    Plus, 
-    PlusCircle, 
-    Settings, 
-    Pin, 
-    X, 
-    Paperclip, 
-    CornerUpLeft, 
-    Trash2, 
+import { isAdminUserId, isUserAdmin } from "@/lib/admin/access";
+import { legacyChatImageUrl, parseLegacyChatImages } from "@/lib/chat/legacy-images";
+import {
+    ArrowUp,
+    Search,
+    Users,
+    Phone,
+    Video,
+    MoreHorizontal,
+    Hash,
+    Plus,
+    PlusCircle,
+    Settings,
+    Pin,
+    X,
+    Paperclip,
+    CornerUpLeft,
+    Trash2,
     Pencil,
-    Image as ImageIcon,
     FileText,
-    Download,
     UserCircle,
     PlusSquare,
     Edit3,
-    ArrowLeft
+    ArrowLeft,
+    Loader2
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { playNotificationSound } from "@/lib/utils";
+import { CHAT_ATTACHMENT_MAX_COUNT, validateChatAttachmentBatch } from "@/lib/chat/attachment-validation.mjs";
+import { createMessageWithPrivateAttachments, loadMessageAttachments, type SecureAttachment } from "@/lib/chat/attachments-client";
+import { ChatNotificationSettings } from "@/components/chat/ChatNotificationSettings";
+import { SupportAvatarSettings } from "@/components/chat/SupportAvatarSettings";
+import { PrivateAttachmentImage } from "@/components/chat/PrivateAttachmentImage";
+import { chatChannelKey, claimChatNotification, createChatReadFence, mergeChatMessages } from "@/lib/chat/message-sync.mjs";
+import { PageSkeleton } from "@/components/ui/skeleton";
 
-type Message = { 
-    id: string; 
-    content: string; 
-    created_at: string; 
-    user_id: string; 
-    sender_name?: string; 
-    file_url?: string; 
-    file_type?: string;
+const READ_ONLY_DEVELOPMENT =
+    process.env.NODE_ENV === 'development' &&
+    process.env.NEXT_PUBLIC_SUSANOO_DEV_READ_ONLY === 'true';
+
+type Message = {
+    id: string;
+    chat_id?: string | null;
+    project_id?: string | null;
+    content: string;
+    created_at: string;
+    user_id: string;
+    sender_name?: string;
+    attachments?: SecureAttachment[];
 };
 
 const parseReply = (content: string) => {
@@ -54,40 +68,31 @@ const parseReply = (content: string) => {
     return { isReply: false, replyToName: "", replyToContent: "", actualContent: content || "" };
 };
 
-// Extrai imagens embutidas em formato markdown [IMAGE](url)|filename ou ![alt](url)
-function parseInlineImages(content: string): { text: string; inlineImages: { url: string; name: string }[] } {
-    const inlineImages: { url: string; name: string }[] = [];
-    const replaced = content
-        .replace(/\[IMAGE\]\((https?:\/\/[^)]+)\)\|([^\n]+)/g, (_, url, name) => {
-            inlineImages.push({ url, name });
-            return '';
-        })
-        .replace(/!\[([^\]]*)\]\((https?:\/\/[^)]+)\)/g, (_, alt, url) => {
-            inlineImages.push({ url, name: alt || 'Imagem' });
-            return '';
-        })
-        .trim();
-    return { text: replaced, inlineImages };
-}
-
 export default function AdminTeamsChat() {
    const [user, setUser] = useState<any>(null);
    const [adminProfile, setAdminProfile] = useState<any>(null);
    const [channels, setChannels] = useState<any[]>([]);
    const [activeChannel, setActiveChannel] = useState<any>(null);
    const [messages, setMessages] = useState<Message[]>([]);
+   const [initialLoading, setInitialLoading] = useState(true);
    const [content, setContent] = useState("");
    const [searchTerm, setSearchTerm] = useState("");
-   const [typingUsers, setTypingUsers] = useState<string[]>([]);
    const [replyingTo, setReplyingTo] = useState<Message | null>(null);
    const [editingMessage, setEditingMessage] = useState<Message | null>(null);
    const [messageToDelete, setMessageToDelete] = useState<Message | null>(null);
    const [messageDeleteLoading, setMessageDeleteLoading] = useState(false);
+   const [sendError, setSendError] = useState<string | null>(null);
+   const [sendingMessage, setSendingMessage] = useState(false);
+   const sendingMessageRef = useRef(false);
+   const uploadAbortRef = useRef<AbortController | null>(null);
+   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+   const [hasOlderMessages, setHasOlderMessages] = useState(false);
+   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
    const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
    const [pinnedChannelIds, setPinnedChannelIds] = useState<string[]>([]);
    const [profilesMapState, setProfilesMapState] = useState<Record<string, any>>({});
    const [lastActivityMapState, setLastActivityMapState] = useState<Record<string, number>>({});
-   
+
    // Group CRUD State
    const [isModalOpen, setIsModalOpen] = useState(false);
    const [groupName, setGroupName] = useState("");
@@ -96,13 +101,16 @@ export default function AdminTeamsChat() {
    // Attachment Staging
    const [stagedFiles, setStagedFiles] = useState<File[]>([]);
    const [previews, setPreviews] = useState<string[]>([]);
-   
+
     const messagesEndRef = useRef<HTMLDivElement>(null);
-    const chatChannelRef = useRef<any>(null);
-    const typingTimeoutRef = useRef<any>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const messageInputRef = useRef<HTMLTextAreaElement>(null);
     const channelsRef = useRef<any[]>([]);
     const activeChannelRef = useRef<any>(null);
+    const readFence = useRef(createChatReadFence());
+    const incomingMessage = useRef<(message: Message) => void>(() => {});
+    const notifiedMessages = useRef(new Set<string>());
+    const [realtimeStatus, setRealtimeStatus] = useState("CONNECTING");
 
    // Retorna o nome do staff de forma confiável
    const getMyName = (currentUser = user, currentProfile = adminProfile) => {
@@ -113,7 +121,7 @@ export default function AdminTeamsChat() {
            const emailLower = currentUser.email.toLowerCase();
            if (emailLower === 'kauasesi156@gmail.com' || emailLower.startsWith('kaua')) return 'Kauã';
            if (emailLower === 'vinicius172321@gmail.com' || emailLower.startsWith('vinicius')) return 'Vinícius';
-           if (emailLower === 'davi@susanoo.com' || emailLower.startsWith('davi')) return 'Davi';
+           if (emailLower.startsWith('davi')) return 'Davi';
            if (emailLower === 'limasilvallsss@gmail.com' || emailLower.startsWith('lucas')) return 'Lucas';
            // Prioridade 3: user_metadata ou parte do email
            return currentUser.user_metadata?.full_name || currentUser.user_metadata?.name || currentUser.email.split('@')[0];
@@ -127,31 +135,25 @@ export default function AdminTeamsChat() {
 
     useEffect(() => {
         activeChannelRef.current = activeChannel;
+        readFence.current.activate(activeChannel);
     }, [activeChannel]);
- 
+
+   const lastMessageId = messages[messages.length - 1]?.id;
+    useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [lastMessageId]);
+
     useEffect(() => {
-        fetchData();
-        return () => { supabase.removeAllChannels(); }
-    }, []);
+        const input = messageInputRef.current;
+        if (!input) return;
+        input.style.height = "0px";
+        input.style.height = `${Math.min(128, Math.max(44, input.scrollHeight))}px`;
+    }, [content]);
 
-
-   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
-
-   useEffect(() => {
-        if (typeof window !== "undefined" && localStorage.getItem("susanoo_chat_alerts") !== "false") {
-            if (Notification.permission === "default") {
-                Notification.requestPermission();
-            }
-        }
-    }, []);
 
     // Listener global para mensagens em todos os canais (som pop, contador de não lidas, notificação nativa, fixar topo)
     useEffect(() => {
         if (!user) return;
 
-        const globalCh = supabase.channel('global-chat-admin-listener')
-            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload: any) => {
-                const newMsg = payload.new;
+        const receive = (newMsg: Message) => {
                 if (!newMsg) return;
 
                 const currentChannels = channelsRef.current;
@@ -159,90 +161,76 @@ export default function AdminTeamsChat() {
 
                 // Verificar se a mensagem pertence a algum dos nossos canais
                 const targetChannelId = newMsg.project_id || newMsg.chat_id;
+                if (!targetChannelId) return;
                 const matchingChannel = currentChannels.find(c => c.id === targetChannelId);
                 if (!matchingChannel) return;
 
-                // Atualiza última atividade da conversa
+                // Fixar conversa: move o canal imediatamente para o topo com a nova interação/notificação
                 setLastActivityMapState(prev => ({ ...prev, [targetChannelId]: Date.now() }));
-
-                // Se a mensagem foi enviada pelo próprio usuário, ignoramos o alerta/contador
-                if (newMsg.user_id === user.id) return;
 
                 const isActive = currentActive && currentActive.id === targetChannelId;
                 const isAlertEnabled = localStorage.getItem("susanoo_chat_alerts") !== "false";
+                const announce = (attachmentReady = false) => {
+                    if (!claimChatNotification(notifiedMessages.current, user.id, newMsg, attachmentReady)) return;
+                    if (!isActive) setUnreadCounts(prev => ({ ...prev, [targetChannelId]: (prev[targetChannelId] || 0) + 1 }));
+                    if (isAlertEnabled) {
+                        playNotificationSound();
+                        if ("Notification" in window && Notification.permission === "granted") {
+                            try { new Notification(matchingChannel.name || "Nova mensagem no SUSANOO", { body: newMsg.content || "Enviou uma imagem" }); } catch { /* Browser notifications may be unavailable even with permission. */ }
+                        }
+                    }
+                };
 
                 if (isActive) {
-                    // Adiciona na tela se o chat correspondente estiver aberto
-                    setMessages(prev => prev.find(m => m.id === newMsg.id) ? prev : [...prev, newMsg]);
-                } else {
-                    // Incrementa o contador de não lidas
-                    setUnreadCounts(prev => ({
-                        ...prev,
-                        [targetChannelId]: (prev[targetChannelId] || 0) + 1
-                    }));
+                    readFence.current.record(currentActive, newMsg);
+                    setMessages(prev => mergeChatMessages(prev, [newMsg]));
                 }
-
-                // Tocar som pop e disparar notificação nativa caso habilitado
-                if (isAlertEnabled) {
-                    playNotificationSound();
-
-                    if (typeof window !== "undefined" && Notification.permission === "granted") {
-                        new Notification(matchingChannel.name || "Nova mensagem - Administrador", {
-                            body: newMsg.content || "Enviou um anexo",
-                        });
+                if (newMsg.content) announce();
+                const hydrationTicket = readFence.current.capture();
+                void loadMessageAttachments(supabase, [newMsg]).then(map => {
+                    const attachments = map.get(newMsg.id) ?? [];
+                    if (readFence.current.current(hydrationTicket) && isActive) {
+                        setMessages(prev => prev.map(message => message.id === newMsg.id ? { ...message, attachments } : message));
                     }
-                }
-            })
+                    if (attachments.length && !newMsg.content) announce(true);
+                }).catch(error => { if (isActive) setSendError(error instanceof Error ? error.message : "Falha ao carregar anexo novo."); });
+        };
+        incomingMessage.current = receive;
+        const refresh = () => { const current = activeChannelRef.current; if (current && document.visibilityState === "visible") void loadMessages(current); };
+        const recovery = window.setInterval(refresh, 15000);
+        window.addEventListener("focus", refresh);
+        const globalCh = supabase.channel('global-chat-admin-listener')
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload: any) => receive(payload.new))
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, (payload: any) => {
                 const updatedMessage = payload.new as Message | undefined;
                 if (!updatedMessage?.id) return;
-                setMessages(prev => prev.map(message => message.id === updatedMessage.id ? updatedMessage : message));
+                if (chatChannelKey({ id: updatedMessage.project_id || updatedMessage.chat_id || "", isProject: Boolean(updatedMessage.project_id) }) !== chatChannelKey(activeChannelRef.current)) return;
+                readFence.current.record(activeChannelRef.current, updatedMessage);
+                setMessages(prev => prev.map(message => message.id === updatedMessage.id ? { ...message, ...updatedMessage } : message));
             })
             .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, (payload: any) => {
                 const deletedId = payload.old?.id as string | undefined;
                 if (!deletedId) return;
+                readFence.current.record(activeChannelRef.current, { id: deletedId }, true);
                 setMessages(prev => prev.filter(message => message.id !== deletedId));
             })
-            .subscribe();
+            .subscribe(status => { setRealtimeStatus(status); if (status === "SUBSCRIBED") refresh(); });
 
-        return () => { supabase.removeChannel(globalCh); };
+        return () => { incomingMessage.current = () => {}; window.clearInterval(recovery); window.removeEventListener("focus", refresh); supabase.removeChannel(globalCh); };
     }, [user]);
 
     useEffect(() => {
-        if (!activeChannel) return;
-        const id = activeChannel.id;
-        const filterField = activeChannel.isProject ? 'project_id' : 'chat_id';
-        const channel = supabase.channel(`chat-room-${id}`, { 
-            config: { broadcast: { ack: true } } 
-        })
-        .on('broadcast', { event: 'sync' }, ({ payload }) => {
-            if (payload?.newMessage && payload.newMessage[filterField] === id) {
-                setMessages(prev => {
-                    if (prev.find(m => m.id === payload.newMessage.id)) return prev;
-                    return [...prev, payload.newMessage];
-                });
-            }
-        })
-        .on('broadcast', { event: 'message-updated' }, ({ payload }) => {
-            const updatedMessage = payload?.message as Message | undefined;
-            if (!updatedMessage?.id) return;
-            setMessages(prev => prev.map(message => message.id === updatedMessage.id ? updatedMessage : message));
-        })
-        .on('broadcast', { event: 'message-deleted' }, ({ payload }) => {
-            const deletedId = payload?.messageId as string | undefined;
-            if (!deletedId) return;
-            setMessages(prev => prev.filter(message => message.id !== deletedId));
-        })
-        .on('broadcast', { event: 'typing' }, ({ payload }) => {
-            const { name, isTyping } = payload;
-            if (name === getMyName()) return;
-            setTypingUsers(prev => isTyping ? [...new Set([...prev, name])] : prev.filter(n => n !== name));
-        })
-        .subscribe();
+        if (!user) return;
+        const channel = supabase.channel(`admin-private-attachments-${user.id}-${crypto.randomUUID()}`)
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'message_attachments' }, (payload) => {
+                const current = activeChannelRef.current;
+                if (current) void loadMessages(current);
+                const id = payload.new?.message_id;
+                if (id) void supabase.from("messages").select("*").eq("id", id).maybeSingle().then(({ data }) => { if (data) incomingMessage.current(data); });
+            }).subscribe();
+        return () => { supabase.removeChannel(channel); };
+    }, [user]);
 
-        chatChannelRef.current = channel;
-        return () => { supabase.removeChannel(channel); }
-    }, [activeChannel?.id, user]);
 
    const togglePinChannel = (channelId: string) => {
        setPinnedChannelIds(prev => {
@@ -256,8 +244,12 @@ export default function AdminTeamsChat() {
        });
    };
 
-   const fetchData = async () => {
+   async function fetchData() {
        const { data: { session } } = await supabase.auth.getSession();
+       if (!session || !isUserAdmin(session.user)) {
+           window.location.href = '/chat';
+           return;
+       }
        if (session) {
            setUser(session.user);
 
@@ -277,8 +269,8 @@ export default function AdminTeamsChat() {
                .single();
 
            // Verificar se o usuário tem permissão de admin ou staff
-           if (prof && prof.role === 'client') {
-               window.location.href = '/dashboard/chat';
+           if (!isUserAdmin(session.user)) {
+               window.location.href = '/chat';
                return;
            }
 
@@ -290,27 +282,36 @@ export default function AdminTeamsChat() {
                let derivedName = 'Staff';
                if (emailLower === 'kauasesi156@gmail.com' || emailLower.startsWith('kaua')) derivedName = 'Kauã';
                else if (emailLower === 'vinicius172321@gmail.com' || emailLower.startsWith('vinicius')) derivedName = 'Vinícius';
-               else if (emailLower === 'davi@susanoo.com' || emailLower.startsWith('davi')) derivedName = 'Davi';
+               else if (emailLower.startsWith('davi')) derivedName = 'Davi';
                else if (emailLower === 'limasilvallsss@gmail.com' || emailLower.startsWith('lucas')) derivedName = 'Lucas';
                else derivedName = session.user.user_metadata?.full_name || session.user.user_metadata?.name || emailLower.split('@')[0];
-               
-               await supabase.from('profiles').upsert({
-                   id: session.user.id,
-                   name: derivedName,
-                   updated_at: new Date().toISOString()
-               });
+
+               if (!READ_ONLY_DEVELOPMENT) {
+                   await supabase.from('profiles').upsert({
+                       id: session.user.id,
+                       name: derivedName,
+                       updated_at: new Date().toISOString()
+                   });
+               }
                setAdminProfile({ ...prof, name: derivedName });
            }
        }
-       
-       const { data: projs } = await supabase.from('projects').select('*');
-       const { data: custChats } = await supabase.from('chats').select('*');
-       
-       const myUserId = session?.user?.id;
+
+       const [projectResponse, chatResponse] = await Promise.all([
+           fetch('/api/admin/projects', { cache: 'no-store' }),
+           fetch('/api/admin/chat', { cache: 'no-store' }),
+       ]);
+       const projectResult = await projectResponse.json();
+       const chatResult = await chatResponse.json();
+       if (!projectResponse.ok || !chatResponse.ok) throw new Error(projectResult.error || chatResult.error || 'Não foi possível carregar os canais.');
+       const projs: { id: string; name: string; cover_url: string | null }[] = projectResult.projects;
+       const custChats: { id: string; name: string; type: string; user_id: string | null; participants: string[] | null }[] = chatResult.chats;
+
+       const myUserId = session.user.id;
        const filteredCustChats = (custChats || []).filter(c => {
            // Se for DM, só mostrar se o admin for um dos participantes
            if (c.type === 'dm') {
-               return c.participants && c.participants.includes(myUserId);
+               return c.user_id === myUserId || c.participants?.includes(myUserId);
            }
            // Mostrar grupos e canais de suporte no admin
            return c.type === 'group' || c.type === 'support';
@@ -325,25 +326,26 @@ export default function AdminTeamsChat() {
            }
        });
 
-       let profilesMap: Record<string, any> = {};
+       const profilesMap: Record<string, any> = {};
        if (userIdsToFetch.size > 0) {
-           const { data: profiles } = await supabase.from('profiles').select('id, name, email, role, avatar_url').in('id', Array.from(userIdsToFetch));
+           const { data: profiles, error } = await supabase.from('public_profiles').select('id, name, role, avatar_url').in('id', Array.from(userIdsToFetch));
+           if (error) throw new Error('Não foi possível carregar os perfis públicos das conversas.');
            (profiles || []).forEach(p => { profilesMap[p.id] = p; });
        }
        setProfilesMapState(profilesMap);
-       
+
        const all = [
-           ...(projs || []).map(p => ({ 
-               ...p, 
-               isProject: true, 
+           ...(projs || []).map(p => ({
+               ...p,
+               isProject: true,
                name: p.name,
-               avatar_url: p.image_url || p.logo_url || null
+               avatar_url: p.cover_url || null
            })),
            ...filteredCustChats.map(c => {
                let name = c.name;
                let sub = 'Grupo HQ';
                let avatar_url = null;
-               
+
                if (c.type === 'support') {
                    const clientProfile = c.user_id ? profilesMap[c.user_id] : null;
                    const clientName = clientProfile?.name || clientProfile?.email?.split('@')[0] || 'Cliente';
@@ -362,7 +364,7 @@ export default function AdminTeamsChat() {
                    name = c.name;
                    sub = 'Grupo Staff';
                }
-               
+
                return {
                    ...c,
                    isProject: false,
@@ -375,7 +377,7 @@ export default function AdminTeamsChat() {
 
         // Buscar última atividade de cada canal para já vir ordenado por última mensagem/interação
         const channelIds = all.map(c => c.id);
-        let lastActivityMap: Record<string, number> = {};
+        const lastActivityMap: Record<string, number> = {};
         if (channelIds.length > 0) {
             const { data: recentMsgs } = await supabase
                 .from('messages')
@@ -401,26 +403,80 @@ export default function AdminTeamsChat() {
             return timeB - timeA;
         });
 
+        channelsRef.current = all;
         setChannels(all);
 
-        if (all.length > 0 && !activeChannel && window.matchMedia("(min-width: 768px)").matches) setActiveChannel(all[0]);
+        const requestedChatId = new URLSearchParams(window.location.search).get("chatId");
+        const requestedChannel = requestedChatId ? all.find(channel => channel.id === requestedChatId) : null;
+        if (requestedChannel && !activeChannel) await handleSelectChannel(requestedChannel);
+        else if (all.length > 0 && !activeChannel && window.matchMedia("(min-width: 768px)").matches) await handleSelectChannel(all[0]);
+    }
+   useEffect(() => {
+       queueMicrotask(() => {
+           void fetchData()
+               .catch(error => setSendError(error instanceof Error ? error.message : 'Falha ao carregar os canais.'))
+               .finally(() => setInitialLoading(false));
+       });
+   }, []);
+
+
+    async function loadMessages(channel: any) {
+        const ticket = readFence.current.begin(channel);
+        if (!ticket) return;
+        const field = channel.isProject ? 'project_id' : 'chat_id';
+        const { data, error } = await supabase.from('messages').select('*').eq(field, channel.id)
+            .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(50);
+        if (!readFence.current.current(ticket)) return;
+        if (error) { setSendError(`Não foi possível carregar mensagens: ${error.message}`); return; }
+        if (data) {
+            setHasOlderMessages(data.length === 50);
+            setMessages(previous => readFence.current.reconcile(ticket, data.slice().reverse() as Message[], previous, true));
+            try {
+                const attachmentMap = await loadMessageAttachments(supabase, data);
+                if (!readFence.current.current(ticket)) return;
+                setMessages(previous => readFence.current.reconcile(ticket, data.slice().reverse().map(message => ({ ...message, attachments: attachmentMap.get(message.id) ?? [] })) as Message[], previous, true));
+            } catch (loadError) {
+                if (!readFence.current.current(ticket)) return;
+                setSendError(loadError instanceof Error ? loadError.message : "Falha ao carregar anexos privados.");
+            }
+        }
     };
 
+   const loadOlderMessages = async () => {
+        if (!activeChannel || !messages.length || loadingOlderMessages || !hasOlderMessages) return;
+        const ticket = readFence.current.capture();
+        setLoadingOlderMessages(true);
+        try {
+            const oldest = messages[0];
+            const field = activeChannel.isProject ? 'project_id' : 'chat_id';
+            const timestamp = oldest.created_at;
+            const { data, error } = await supabase.from('messages').select('*').eq(field, activeChannel.id)
+                .or(`created_at.lt.${timestamp},and(created_at.eq.${timestamp},id.lt.${oldest.id})`)
+                .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(50);
+            if (!readFence.current.current(ticket)) return;
+            if (error) throw new Error(`Não foi possível carregar mensagens anteriores: ${error.message}`);
+            if (data) {
+                setHasOlderMessages(data.length === 50);
+                setMessages(previous => mergeChatMessages(data.slice().reverse() as Message[], previous));
+                const attachmentMap = await loadMessageAttachments(supabase, data);
+                if (!readFence.current.current(ticket)) return;
+                setMessages(previous => previous.map(message => attachmentMap.has(message.id) ? { ...message, attachments: attachmentMap.get(message.id) } : message));
+            }
+        } catch (error) {
+            if (readFence.current.sameChannel(ticket)) setSendError(error instanceof Error ? error.message : 'Falha ao carregar mensagens antigas.');
+        } finally { if (readFence.current.sameChannel(ticket)) setLoadingOlderMessages(false); }
+    };
 
-   const loadMessages = async (channel: any) => {
-        const filterField = channel.isProject ? 'project_id' : 'chat_id';
-        const { data } = await supabase.from('messages').select('*').eq(filterField, channel.id).order('created_at', { ascending: true });
-        if (data) setMessages(data as any || []);
-   };
-
-    const handleSelectChannel = async (channel: any) => {
+    async function handleSelectChannel(channel: any) {
+        activeChannelRef.current = channel;
+        readFence.current.activate(channel);
+        setLoadingOlderMessages(false);
         setActiveChannel(channel);
         setReplyingTo(null);
         setEditingMessage(null);
         setStagedFiles([]);
         setPreviews([]);
-        setTypingUsers([]);
-        
+
         setUnreadCounts(prev => ({
             ...prev,
             [channel.id]: 0
@@ -431,7 +487,7 @@ export default function AdminTeamsChat() {
 
     const handleCreateGroup = async () => {
         if (!groupName.trim()) return;
-        
+
         if (isEditingChat) {
             const table = isEditingChat.isProject ? 'projects' : 'chats';
             const { error } = await supabase.from(table).update({ name: groupName }).eq('id', isEditingChat.id);
@@ -448,8 +504,7 @@ export default function AdminTeamsChat() {
                 const newChat = { ...data, isProject: false, name: groupName, sub: 'Grupo Staff' };
                 setChannels(prev => [newChat, ...prev]);
                 setPinnedChannelIds(prev => [newChat.id, ...prev]);
-                setActiveChannel(newChat);
-                loadMessages(newChat);
+                await handleSelectChannel(newChat);
             }
         }
         setGroupName("");
@@ -458,19 +513,39 @@ export default function AdminTeamsChat() {
 
     const handleDeleteChat = async (id: string) => {
         if (!confirm("Deseja realmente excluir este grupo?")) return;
-        const { error } = await supabase.from('chats').delete().eq('id', id);
-        if (!error) {
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !session?.access_token) { setSendError("Sessão expirada; entre novamente para excluir o grupo."); return; }
+        try {
+            const response = await fetch(`/api/admin/chat/${encodeURIComponent(id)}`, { method: "DELETE", headers: { authorization: `Bearer ${session.access_token}` } });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || "Falha ao excluir grupo.");
             setChannels(prev => prev.filter(c => c.id !== id));
             if (activeChannel?.id === id) {
                 setActiveChannel(channels[0] || null);
             }
+            if (result.cleanup_pending) setSendError("Grupo removido; alguns anexos foram enviados para limpeza posterior.");
+        } catch (error) {
+            setSendError(error instanceof Error ? error.message : "Não foi possível excluir o grupo.");
         }
     };
 
-    const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(e.target.files || []);
+        e.target.value = '';
+        if (!files.length) return;
+        if (stagedFiles.length + files.length > CHAT_ATTACHMENT_MAX_COUNT) {
+            setSendError('Até 4 imagens por mensagem.');
+            return;
+        }
+        const result = await validateChatAttachmentBatch(files);
+        const invalidIndex = result.errors.findIndex(Boolean);
+        if (!result.valid) {
+            setSendError(invalidIndex < 0 ? result.errors[0] ?? 'Anexo inválido.' : `${files[invalidIndex].name}: ${result.errors[invalidIndex]}`);
+            return;
+        }
+        setSendError(null);
         setStagedFiles(prev => [...prev, ...files]);
-        const newPreviews = files.map(file => file.type.startsWith('image/') ? URL.createObjectURL(file) : 'file');
+        const newPreviews = files.map(file => URL.createObjectURL(file));
         setPreviews(prev => [...prev, ...newPreviews]);
     };
 
@@ -484,13 +559,13 @@ export default function AdminTeamsChat() {
 
     const handleSend = async (e: React.FormEvent) => {
         e.preventDefault();
-        if ((!content.trim() && stagedFiles.length === 0) || !activeChannel) return;
-        
+        if ((!content.trim() && stagedFiles.length === 0) || !activeChannel || sendingMessage || sendingMessageRef.current) return;
+        if (!user?.id) { setSendError('Sua sessão expirou. Entre novamente antes de enviar.'); return; }
+        setSendError(null);
+
         const temp = content;
         const currentStaged = [...stagedFiles];
-        setContent("");
-        setStagedFiles([]);
-        setPreviews([]);
+        setSendError(null);
 
         // ✅ Capturar o nome ANTES do upload assíncrono, passando os valores atuais
         // para evitar que o estado mude durante o processo
@@ -498,27 +573,14 @@ export default function AdminTeamsChat() {
         const currentProfile = adminProfile;
         const staffName = `[STAFF] ${getMyName(currentUser, currentProfile)}`;
 
-        // Upload de arquivos
-        const uploaded: { url: string; type: string; name: string }[] = [];
-        for (const file of currentStaged) {
-            const fname = `${Date.now()}_${file.name}`;
-            const { data, error } = await supabase.storage.from('teams_media').upload(fname, file);
-            if (data) {
-                const { data: { publicUrl } } = supabase.storage.from('teams_media').getPublicUrl(data.path);
-                uploaded.push({ url: publicUrl, type: file.type, name: file.name });
-            } else if (error) {
-                console.error('Upload falhou:', error.message);
-            }
-        }
-
         if (editingMessage) {
+            if (currentStaged.length) { setSendError("Remova os anexos antes de editar uma mensagem."); return; }
             const parsed = parseReply(editingMessage.content);
             const newContent = parsed.isReply ? `[REPLY:${parsed.replyToName}|${parsed.replyToContent}]${temp}` : temp;
-            const { data: updatedMessage } = await supabase.from('messages').update({ content: newContent }).eq('id', editingMessage.id).select().single();
-            if (updatedMessage) {
-                setMessages(prev => prev.map(message => message.id === updatedMessage.id ? updatedMessage : message));
-                chatChannelRef.current?.send({ type: 'broadcast', event: 'message-updated', payload: { message: updatedMessage } });
-            }
+            const { data: updatedMessage, error } = await supabase.from('messages').update({ content: newContent }).eq('id', editingMessage.id).select().single();
+            if (error || !updatedMessage) { setSendError(error?.message || "Não foi possível editar a mensagem."); return; }
+            setMessages(prev => prev.map(message => message.id === updatedMessage.id ? { ...message, ...updatedMessage } : message));
+            setContent("");
             setEditingMessage(null);
             return;
         }
@@ -535,52 +597,34 @@ export default function AdminTeamsChat() {
         const basePayload = activeChannel.isProject
             ? { project_id: activeChannel.id }
             : { chat_id: activeChannel.id };
-        const userId = user?.id || '00000000-0000-0000-0000-000000000000';
+        const userId = user.id;
+        const sendTicket = readFence.current.capture();
 
-        const broadcastAndAdd = (nm: any) => {
-            if (!nm) return;
-            chatChannelRef.current?.send({ type: 'broadcast', event: 'sync', payload: { newMessage: nm } });
-            setMessages(prev => prev.find(m => m.id === nm.id) ? prev : [...prev, nm]);
-        };
-
-        if (uploaded.length > 0) {
-            // ✅ Inserir cada arquivo como mensagem separada (sem texto embutido)
-            for (const item of uploaded) {
-                const { data } = await supabase.from('messages').insert([{
-                    ...basePayload,
-                    user_id: userId,
-                    content: '',           // arquivo não precisa de conteúdo de texto
-                    file_url: item.url,
-                    file_type: item.type,
-                    sender_name: staffName
-                }]).select().single();
-                broadcastAndAdd(data);
-            }
-
-            // ✅ Se também havia texto, inserir como mensagem separada
-            if (finalContent.trim()) {
-                const { data } = await supabase.from('messages').insert([{
-                    ...basePayload,
-                    user_id: userId,
-                    content: finalContent,
-                    sender_name: staffName
-                }]).select().single();
-                broadcastAndAdd(data);
-            }
-        } else {
-            // Apenas texto
-            const { data } = await supabase.from('messages').insert([{
-                ...basePayload,
-                user_id: userId,
-                content: finalContent,
-                sender_name: staffName
-            }]).select().single();
-            if (data) {
-                broadcastAndAdd(data);
-            } else {
-                // Fallback: recarregar mensagens do DB
-                loadMessages(activeChannel);
-            }
+        sendingMessageRef.current = true;
+        uploadAbortRef.current = new AbortController();
+        setSendingMessage(true);
+        try {
+            const { message, attachments } = await createMessageWithPrivateAttachments(supabase, {
+                ...basePayload, user_id: userId, content: finalContent, sender_name: staffName,
+            }, currentStaged, {
+                signal: uploadAbortRef.current.signal,
+                onProgress: (fileIndex, loaded, total) => {
+                    const totalBytes = currentStaged.reduce((sum, file) => sum + file.size, 0);
+                    const priorBytes = currentStaged.slice(0, fileIndex).reduce((sum, file) => sum + file.size, 0);
+                    setUploadProgress(totalBytes ? Math.round(((priorBytes + (loaded / total) * currentStaged[fileIndex].size) / totalBytes) * 100) : 0);
+                },
+            });
+            if (!readFence.current.sameChannel(sendTicket)) return;
+            readFence.current.record(activeChannelRef.current, { ...message, attachments });
+            setMessages(prev => mergeChatMessages(prev, [{ ...message, attachments } as Message]));
+            setContent(""); setStagedFiles([]); setPreviews([]); setReplyingTo(null);
+        } catch (error) {
+            setSendError(error instanceof Error ? error.message : "Não foi possível enviar a mensagem.");
+        } finally {
+            sendingMessageRef.current = false;
+            uploadAbortRef.current = null;
+            setUploadProgress(null);
+            setSendingMessage(false);
         }
 
         // Ao enviar mensagem, fixar a conversa no topo
@@ -593,18 +637,23 @@ export default function AdminTeamsChat() {
         if (!messageToDelete) return;
         setMessageDeleteLoading(true);
         const deletedId = messageToDelete.id;
-        const { error } = await supabase.from('messages').delete().eq('id', deletedId);
-        if (!error) {
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !session?.access_token) { setSendError("Sessão expirada; entre novamente para excluir."); setMessageDeleteLoading(false); return; }
+        try {
+            await fetch("/api/chat/attachments/delete-message", { method: "POST", headers: { authorization: `Bearer ${session.access_token}`, "content-type": "application/json" }, body: JSON.stringify({ message_id: deletedId }) }).then(async response => { const result = await response.json(); if (!response.ok) throw new Error(result.error || "Falha ao excluir mensagem."); });
             setMessages(prev => prev.filter(message => message.id !== deletedId));
-            chatChannelRef.current?.send({ type: 'broadcast', event: 'message-deleted', payload: { messageId: deletedId } });
             setMessageToDelete(null);
+        } catch (error) {
+            setSendError(error instanceof Error ? error.message : "Não foi possível excluir a mensagem.");
         }
         setMessageDeleteLoading(false);
     };
 
+    if (initialLoading) return <PageSkeleton variant="admin-chat" />;
+
     return (
-        <div className="relative flex h-full min-w-0 flex-1 overflow-hidden bg-[#050505] font-sans text-white">
-            
+        <div className="chat-inbox-shell chat-inbox-admin-shell relative flex h-full min-w-0 flex-1 overflow-hidden bg-[#050505] font-sans text-white">
+
             <AnimatePresence>
                 {messageToDelete && (
                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 z-[120] flex items-center justify-center bg-black/80 p-5 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="admin-delete-message-title">
@@ -625,9 +674,9 @@ export default function AdminTeamsChat() {
                     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md sm:p-6">
                          <div className="w-full max-w-sm rounded-[2rem] border border-[#222] bg-[#0a0a0a] p-6 sm:p-8">
                              <h2 className="text-xl font-black mb-6">{isEditingChat ? 'Editar Nome da Conversa' : 'Novo Grupo Staff'}</h2>
-                             <input 
+                             <input
                                  type="text" value={groupName} onChange={e => setGroupName(e.target.value)}
-                                 placeholder="Nome do grupo ou conversa..." 
+                                 placeholder="Nome do grupo ou conversa..."
                                  className="w-full bg-[#111] border border-[#222] p-4 rounded-xl outline-none mb-6 focus:border-accent"
                              />
                              <div className="flex gap-3">
@@ -640,26 +689,29 @@ export default function AdminTeamsChat() {
             </AnimatePresence>
 
             {/* Sidebar */}
-            <div className={`${activeChannel ? "hidden md:flex" : "flex"} h-full w-full shrink-0 flex-col border-r border-[#222] bg-[#0a0a0a] md:w-[300px]`}>
-                <div className="border-b border-[#222] p-4 sm:p-6">
+            <div className={`chat-inbox-sidebar ${activeChannel ? "hidden md:flex" : "flex"} h-full w-full shrink-0 flex-col border-r border-[#222] bg-[#0a0a0a] md:w-[300px]`}>
+                <div className="chat-inbox-sidebar-head border-b border-[#222] p-4 sm:p-6">
                     <div className="flex justify-between items-center mb-5">
                          <h2 className="text-xl font-black text-white tracking-tighter flex items-center gap-3">
                              <Users className="w-5 h-5 text-accent"/> Equipes HQ
                          </h2>
+                         {realtimeStatus !== "SUBSCRIBED" && <p role="status" className="mt-2 text-xs text-foreground/60">Reconectando. As mensagens também são atualizadas automaticamente.</p>}
                          <button onClick={() => { setIsEditingChat(null); setGroupName(""); setIsModalOpen(true); }} className="p-1 hover:bg-white/5 rounded-lg text-accent">
                              <PlusSquare className="w-5 h-5"/>
                          </button>
                     </div>
+                    <SupportAvatarSettings />
+                    <ChatNotificationSettings />
                     <div className="relative">
                         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#444]"/>
-                        <input 
-                            type="text" placeholder="Filtrar..." 
+                        <input
+                            type="text" placeholder="Filtrar..."
                             value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
                             className="w-full bg-[#111] border border-[#222] text-xs p-2.5 pl-9 rounded-xl outline-none"
                         />
                     </div>
                 </div>
-                <div className="flex-1 overflow-y-auto p-4 space-y-1.5 custom-scrollbar">
+                <div className="chat-inbox-list flex-1 overflow-y-auto p-4 space-y-1.5 custom-scrollbar">
                      {[...channels]
                          .sort((a, b) => {
                              const aPinned = pinnedChannelIds.includes(a.id);
@@ -676,13 +728,13 @@ export default function AdminTeamsChat() {
                              const isPinned = pinnedChannelIds.includes(c.id);
                              return (
                                  <div key={c.id} className="group relative flex items-center">
-                                      <button 
+                                      <button
                                           onClick={() => handleSelectChannel(c)}
-                                          className={`w-full flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] ${activeChannel?.id === c.id ? 'bg-accent/10 border border-accent/20 shadow-sm' : 'hover:bg-[#111] border border-transparent hover:shadow-sm'}`}
+                                          className={`chat-inbox-conversation w-full flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] ${activeChannel?.id === c.id ? 'bg-accent/10 border border-accent/20 shadow-sm' : 'hover:bg-[#111] border border-transparent hover:shadow-sm'}`}
                                       >
                                           <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm transition-colors relative shrink-0 overflow-hidden ${activeChannel?.id === c.id ? 'bg-accent text-white shadow-lg shadow-accent/20' : 'bg-[#222] text-[#888] group-hover:bg-accent/20 group-hover:text-accent'}`}>
                                               {c.avatar_url ? (
-                                                  <img src={c.avatar_url} alt={c.name} className="w-full h-full object-cover" />
+                                                  <ProgressiveImage src={c.avatar_url} alt={c.name} className="w-full h-full object-cover" />
                                               ) : (
                                                   c.name.substring(0,2).toUpperCase()
                                               )}
@@ -705,26 +757,26 @@ export default function AdminTeamsChat() {
                                                <span className="text-[10px] text-[#555] font-black uppercase truncate">{c.isProject ? 'Software' : c.sub}</span>
                                           </div>
                                       </button>
-                                      
+
                                       {/* Ações de Fixar e Editar no Hover */}
                                       <div className={`absolute right-2 ${isPinned ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} flex items-center gap-1 bg-[#141414]/90 backdrop-blur-md p-1 rounded-lg border border-white/10 shadow-xl transition-all duration-200`}>
-                                          <button 
-                                              onClick={(e) => { 
-                                                  e.stopPropagation(); 
+                                          <button
+                                              onClick={(e) => {
+                                                  e.stopPropagation();
                                                   togglePinChannel(c.id);
-                                              }} 
+                                              }}
                                               className={`p-1.5 rounded-md transition-all cursor-pointer ${isPinned ? 'bg-accent/20 text-accent' : 'hover:bg-white/10 text-white/40 hover:text-white'}`}
                                               title={isPinned ? "Desafixar conversa" : "Fixar conversa no topo"}
                                           >
                                               <Pin className={`w-3.5 h-3.5 ${isPinned ? 'fill-accent' : ''}`}/>
                                           </button>
-                                          <button 
-                                              onClick={(e) => { 
-                                                  e.stopPropagation(); 
-                                                  setIsEditingChat(c); 
-                                                  setGroupName(c.name); 
-                                                  setIsModalOpen(true); 
-                                              }} 
+                                          <button
+                                              onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  setIsEditingChat(c);
+                                                  setGroupName(c.name);
+                                                  setIsModalOpen(true);
+                                              }}
                                               className="p-1.5 hover:bg-white/10 rounded-md text-white/40 hover:text-white transition-colors cursor-pointer"
                                               title="Editar nome"
                                           >
@@ -738,17 +790,17 @@ export default function AdminTeamsChat() {
             </div>
 
            {/* Chat Main */}
-           <div className={`${activeChannel ? "flex" : "hidden md:flex"} h-full min-w-0 flex-1 flex-col bg-[#050505]`}>
+           <div className={`chat-inbox-main ${activeChannel ? "flex" : "hidden md:flex"} h-full min-w-0 flex-1 flex-col bg-[#050505]`}>
                {activeChannel ? (
                    <>
-                        <div className="flex items-center justify-between gap-2 border-b border-[#222] bg-[#0a0a0a]/80 p-3 backdrop-blur-xl sm:p-5">
+                        <div className="chat-inbox-header flex items-center justify-between gap-2 border-b border-[#222] bg-[#0a0a0a]/80 p-3 backdrop-blur-xl sm:p-5">
                             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                                 <button type="button" onClick={() => setActiveChannel(null)} aria-label="Voltar para conversas" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white/55 hover:bg-white/5 hover:text-white md:hidden">
                                     <ArrowLeft className="h-5 w-5" />
                                 </button>
                                <div className="w-10 h-10 rounded-xl overflow-hidden bg-[#222] border border-[#333] flex items-center justify-center text-sm font-bold text-white shrink-0">
                                    {activeChannel.avatar_url ? (
-                                       <img src={activeChannel.avatar_url} alt={activeChannel.name} className="w-full h-full object-cover" />
+                                       <ProgressiveImage src={activeChannel.avatar_url} alt={activeChannel.name} className="w-full h-full object-cover" />
                                    ) : (
                                        activeChannel.name?.substring(0, 2).toUpperCase()
                                    )}
@@ -759,7 +811,7 @@ export default function AdminTeamsChat() {
                                </div>
                            </div>
                            <div className="flex gap-2">
-                               <button 
+                               <button
                                    onClick={() => togglePinChannel(activeChannel.id)}
                                    className={`p-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${pinnedChannelIds.includes(activeChannel.id) ? 'bg-accent/20 text-accent border-accent/30' : 'bg-[#111] text-white/60 hover:text-white border-[#222]'}`}
                                >
@@ -769,63 +821,56 @@ export default function AdminTeamsChat() {
                            </div>
                        </div>
 
-                        <div className="custom-scrollbar flex flex-1 flex-col gap-5 overflow-y-auto p-3 sm:gap-8 sm:p-8">
+                        <div className="chat-inbox-stream custom-scrollbar flex flex-1 flex-col gap-5 overflow-y-auto p-3 sm:gap-8 sm:p-8">
+                           {hasOlderMessages && <button type="button" disabled={loadingOlderMessages} onClick={loadOlderMessages} className="mx-auto rounded-lg border border-white/10 px-4 py-2 text-xs text-white/60 disabled:opacity-50">{loadingOlderMessages ? "Carregando…" : "Carregar mensagens anteriores"}</button>}
                            {messages.map((msg, idx) => {
-                               const isStaffFromTag = msg.sender_name?.startsWith('[STAFF]');
+                               const isStaff = isAdminUserId(msg.user_id) || (msg.user_id === user?.id && isUserAdmin(user));
                                const parsed = parseReply(msg.content);
-                               const displayName = msg.sender_name?.replace('[STAFF] ', '') || 'Cliente';
+                               const displayName = msg.sender_name?.replace(/^\[STAFF\]\s*/i, "") || "Cliente";
                                const authorAvatar = profilesMapState[msg.user_id]?.avatar_url;
 
                                return (
-                                    <div key={msg.id} className={`flex w-full gap-2.5 sm:gap-4 ${isStaffFromTag ? 'flex-row-reverse' : 'flex-row'}`}>
-                                       <div className={`w-10 h-10 rounded-full shrink-0 border flex items-center justify-center text-[10px] font-black uppercase overflow-hidden ${isStaffFromTag ? 'bg-accent border-accent/30 text-white shadow-[0_0_15px_rgba(var(--accent-rgb),0.3)]' : 'bg-[#111] border-[#222] text-[#555]'}`}>
-                                           {isStaffFromTag ? (
+                                    <div key={msg.id} className={`flex w-full gap-2.5 sm:gap-4 ${isStaff ? 'flex-row-reverse' : 'flex-row'}`}>
+                                       <div className={`w-10 h-10 rounded-full shrink-0 border flex items-center justify-center text-[10px] font-black uppercase overflow-hidden ${isStaff ? 'bg-accent border-accent/30 text-white shadow-[0_0_15px_rgba(var(--accent-rgb),0.3)]' : 'bg-[#111] border-[#222] text-[#555]'}`}>
+                                           {isStaff ? (
                                                'HQ'
                                            ) : authorAvatar ? (
-                                               <img src={authorAvatar} alt={displayName} className="w-full h-full object-cover" />
+                                               <ProgressiveImage src={authorAvatar} alt={displayName} className="w-full h-full object-cover" />
                                            ) : (
                                                displayName[0] || '?'
                                            )}
                                        </div>
 
-                                        <div className={`flex max-w-[82%] flex-col sm:max-w-[70%] ${isStaffFromTag ? 'items-end' : 'items-start'}`}>
-                                           <span className={`text-[10px] font-black uppercase mb-2 tracking-widest flex items-center gap-2 ${isStaffFromTag ? 'text-accent' : 'text-[#444]'}`}>
-                                               {isStaffFromTag && <div className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse"></div>}
+                                        <div className={`flex max-w-[82%] flex-col sm:max-w-[70%] ${isStaff ? 'items-end' : 'items-start'}`}>
+                                           <span className={`text-[10px] font-black uppercase mb-2 tracking-widest flex items-center gap-2 ${isStaff ? 'text-accent' : 'text-[#444]'}`}>
+                                               {isStaff && <div className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse"></div>}
                                                {displayName}
                                            </span>
-                                           <div className={`p-4 rounded-2xl border ${isStaffFromTag ? 'bg-accent/10 border-accent/20 text-white' : 'bg-[#111] border-[#222] text-[#ccc]'}`}>
+                                           <div className={`chat-inbox-bubble ${isStaff ? 'chat-inbox-bubble--mine' : 'chat-inbox-bubble--theirs'} p-4 rounded-2xl border ${isStaff ? 'bg-accent/10 border-accent/20 text-white' : 'bg-[#111] border-[#222] text-[#ccc]'}`}>
                                                {parsed.isReply && (
                                                    <div className="mb-3 p-2 bg-black/20 rounded-lg border-l-2 border-accent text-[11px] opacity-60">
                                                        <span className="font-black text-accent">{parsed.replyToName}</span>
                                                        <p className="italic truncate">{parsed.replyToContent}</p>
                                                    </div>
                                                )}
-                                               {msg.file_url && (
-                                                   <div className="mb-3">
-                                                       {msg.file_type?.startsWith('image/') || msg.file_url?.match(/\.(png|jpg|jpeg|gif|webp)/i) ? (
-                                                            <img src={msg.file_url} className="rounded-xl max-w-full max-h-72 object-cover hover:scale-[1.02] transition-transform cursor-pointer" onClick={() => window.open(msg.file_url, '_blank')} />
-                                                       ) : (
-                                                           <div className="flex items-center gap-3 bg-black/30 p-3 rounded-xl border border-white/5">
-                                                               <FileText className="w-5 h-5 text-accent"/>
-                                                               <span className="text-xs font-bold truncate max-w-[150px]">{msg.file_url.split('/').pop()?.substring(14) || 'Arquivo'}</span>
-                                                               <a href={msg.file_url} target="_blank" className="ml-auto p-1.5 hover:bg-white/5 rounded-lg"><Download className="w-4 h-4"/></a>
-                                                           </div>
-                                                       )}
+                                               {msg.attachments?.map(attachment => (
+                                                   <div key={attachment.id} className="mb-3">
+                                                       <PrivateAttachmentImage attachment={attachment} className="rounded-xl max-w-full max-h-72 object-cover" />
                                                    </div>
-                                               )}
+                                               ))}
                                                {(() => {
-                                                   const { text: cleanText, inlineImages } = parseInlineImages(parsed.actualContent);
-                                                   const isDirectUrl = !msg.file_url && parsed.actualContent.match(/^https?:\/\/.+\.(png|jpg|jpeg|gif|webp)/i);
+                                                   const { text: cleanText, inlineImages } = parseLegacyChatImages(parsed.actualContent);
+                                                   const directImageUrl = legacyChatImageUrl(parsed.actualContent);
                                                    return (
                                                        <>
                                                            {inlineImages.map((img, i) => (
                                                                <div key={i} className="mb-3">
-                                                                   <img src={img.url} alt={img.name} onClick={() => window.open(img.url, '_blank')} className="rounded-xl max-w-full max-h-72 object-cover cursor-pointer hover:scale-[1.02] transition-transform" />
+                                                                   <ProgressiveImage src={img.url} alt={img.name} referrerPolicy="no-referrer" onClick={() => window.open(img.url, "_blank", "noopener,noreferrer")} className="rounded-xl max-w-full max-h-72 object-cover cursor-pointer hover:scale-[1.02] transition-transform" />
                                                                    {img.name && img.name !== 'Imagem' && <p className="text-[10px] opacity-40 mt-1">{img.name}</p>}
                                                                </div>
                                                            ))}
-                                                           {isDirectUrl ? (
-                                                               <img src={parsed.actualContent} alt="Imagem" onClick={() => window.open(parsed.actualContent, '_blank')} className="rounded-xl max-w-full max-h-72 object-cover cursor-pointer hover:scale-[1.02] transition-transform mb-2" />
+                                                           {directImageUrl ? (
+                                                               <ProgressiveImage src={directImageUrl} alt="Imagem" referrerPolicy="no-referrer" onClick={() => window.open(directImageUrl, "_blank", "noopener,noreferrer")} className="rounded-xl max-w-full max-h-72 object-cover cursor-pointer hover:scale-[1.02] transition-transform mb-2" />
                                                            ) : (
                                                                cleanText ? <p className="text-sm font-medium leading-relaxed whitespace-pre-wrap">{cleanText}</p> : null
                                                            )}
@@ -834,9 +879,9 @@ export default function AdminTeamsChat() {
                                                })()}
                                                <div className="mt-2 text-[8px] font-bold opacity-30 text-right">{new Date(msg.created_at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</div>
                                             </div>
-                                             <div className={`mt-1 flex gap-2 opacity-100 transition-opacity md:opacity-0 md:hover:opacity-100 ${isStaffFromTag ? 'flex-row-reverse' : ''}`}>
+                                             <div className={`mt-1 flex gap-2 opacity-100 transition-opacity md:opacity-0 md:hover:opacity-100 ${isStaff ? 'flex-row-reverse' : ''}`}>
                                                 <button onClick={() => setReplyingTo(msg)} className="text-[9px] font-black text-accent uppercase tracking-widest cursor-pointer">Responder</button>
-                                                {isStaffFromTag && (
+                                                {isStaff && (
                                                     <button onClick={() => { setEditingMessage(msg); setContent(parseReply(msg.content).actualContent); }} className="text-[9px] font-black text-emerald-500 uppercase tracking-widest cursor-pointer hover:underline">Editar</button>
                                                 )}
                                                 <button onClick={() => setMessageToDelete(msg)} className="text-[9px] font-black text-red-500 uppercase tracking-widest cursor-pointer">Apagar</button>
@@ -862,32 +907,61 @@ export default function AdminTeamsChat() {
                                         <button onClick={() => setReplyingTo(null)} className="text-red-400 hover:text-red-300 uppercase tracking-wider text-[10px] cursor-pointer">Cancelar</button>
                                     </div>
                                 )}
+                               {sendingMessage && stagedFiles.length > 0 && <div className="flex items-center gap-2 text-[10px] text-white/50"><span>Upload {uploadProgress ?? 0}%</span><button type="button" onClick={() => uploadAbortRef.current?.abort()} className="text-red-400">Cancelar envio</button></div>}
                                {stagedFiles.length > 0 && (
                                    <div className="flex gap-3 overflow-x-auto pb-2 p-3 bg-[#111] rounded-2xl border border-[#222]">
                                        {previews.map((p, i) => (
                                            <div key={i} className="relative w-20 h-20 shrink-0 border border-[#333] rounded-xl overflow-hidden bg-black/50">
-                                               {p === 'file' ? <div className="w-full h-full flex flex-col items-center justify-center gap-1"><FileText className="w-6 h-6 opacity-30"/></div> : <img src={p} className="w-full h-full object-cover" />}
-                                               <button onClick={() => removeStagedFile(i)} className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-0.5"><X className="w-3 h-3"/></button>
+                                               {p === 'file' ? <div className="w-full h-full flex flex-col items-center justify-center gap-1"><FileText className="w-6 h-6 opacity-30"/></div> : <ProgressiveImage src={p} alt={`Prévia do arquivo anexado ${i + 1}`} className="w-full h-full object-cover" />}
+                                               <button disabled={sendingMessage} onClick={() => removeStagedFile(i)} className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-0.5 disabled:opacity-30"><X className="w-3 h-3"/></button>
                                            </div>
                                        ))}
                                    </div>
                                )}
-                               <form onSubmit={handleSend} className="bg-[#111] border border-[#2c2d30] rounded-2xl p-2 flex flex-col focus-within:border-accent transition-colors">
-                                   <textarea 
-                                       rows={2} value={content} onChange={e => setContent(e.target.value)}
-                                       placeholder="Transmissão Segura..."
-                                       className="bg-transparent text-white p-4 outline-none resize-none text-sm font-medium placeholder:text-[#333]"
-                                       onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(e); } }}
+                               {sendError && <p role="alert" className="rounded-xl border border-red-500/15 bg-red-500/5 px-3 py-2 text-xs text-red-400">{sendError}</p>}
+                               <form onSubmit={handleSend} className="flex items-end gap-1.5 rounded-full border border-[#2c2d30] bg-[#111] p-1.5 shadow-[0_12px_34px_rgba(0,0,0,0.25)] transition-colors focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent/10 sm:gap-2 sm:p-2">
+                                   <label htmlFor="admin-chat-message" className="sr-only">Escreva sua mensagem</label>
+                                   <button
+                                       type="button"
+                                       onClick={() => fileInputRef.current?.click()}
+                                       disabled={sendingMessage || Boolean(editingMessage)}
+                                       aria-label="Anexar imagens"
+                                       title="Anexar imagens"
+                                       className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/45 transition-colors hover:bg-white/5 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-35 sm:h-11 sm:w-11"
+                                   >
+                                       <Paperclip className="h-5 w-5" aria-hidden="true" />
+                                   </button>
+                                   <textarea
+                                       id="admin-chat-message"
+                                       ref={messageInputRef}
+                                       rows={1}
+                                       value={content}
+                                       onChange={e => setContent(e.target.value)}
+                                       placeholder={editingMessage ? "Editar mensagem..." : "Escreva uma mensagem..."}
+                                       aria-describedby="admin-chat-composer-hint"
+                                       className="max-h-32 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-2 py-2.5 text-sm font-medium leading-relaxed text-white outline-none placeholder:text-white/30"
+                                       onKeyDown={event => {
+                                           if (event.key === "Enter" && !event.shiftKey) {
+                                               event.preventDefault();
+                                               event.currentTarget.form?.requestSubmit();
+                                           }
+                                       }}
                                    />
-                                   <div className="flex justify-between items-center p-2 border-t border-[#222]/50 mt-2">
-                                       <div className="flex items-center gap-2">
-                                           <button type="button" onClick={() => fileInputRef.current?.click()} className="p-2 rounded-lg hover:bg-white/5 text-[#555] hover:text-accent"><Paperclip className="w-5 h-5"/></button>
-                                           <input type="file" multiple hidden ref={fileInputRef} onChange={handleFileSelect} />
-                                           <button type="button" onClick={() => fileInputRef.current?.click()} className="p-2 rounded-lg hover:bg-white/5 text-[#555] hover:text-white"><ImageIcon className="w-5 h-5"/></button>
-                                       </div>
-                                       <button type="submit" className="bg-white text-black font-black text-[13px] px-6 py-2 rounded-xl hover:scale-105 active:scale-95 transition-all">ENVIAR</button>
-                                   </div>
+                                   <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden ref={fileInputRef} disabled={sendingMessage || Boolean(editingMessage)} onChange={handleFileSelect} />
+                                   <button
+                                       type="submit"
+                                       disabled={sendingMessage || (!content.trim() && stagedFiles.length === 0)}
+                                       aria-label={sendingMessage ? "Enviando mensagem" : "Enviar mensagem"}
+                                       title={sendingMessage ? "Enviando mensagem" : "Enviar mensagem"}
+                                       className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow-md shadow-accent/25 transition-all hover:brightness-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-[#111] disabled:cursor-not-allowed disabled:opacity-35 sm:h-11 sm:w-11"
+                                   >
+                                       {sendingMessage ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ArrowUp className="h-5 w-5" aria-hidden="true" />}
+                                   </button>
                                </form>
+                               <div id="admin-chat-composer-hint" className="flex items-center justify-between gap-3 px-3 text-[10px] leading-4 text-white/35">
+                                   <span className="min-w-0 truncate">Até 4 imagens · 5 MB cada · JPEG, PNG ou WebP</span>
+                                   <span className="hidden shrink-0 sm:inline">Enter envia · Shift+Enter quebra a linha</span>
+                               </div>
                            </div>
                        </div>
                    </>

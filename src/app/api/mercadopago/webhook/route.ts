@@ -30,12 +30,16 @@ import {
   isWebhookTimestampValid,
   parseOrderWebhookNotification,
 } from "@/lib/mercadopago/webhook";
+import { rejectPaymentInReadOnlyDevelopment } from "@/lib/mercadopago/development-guard";
 
 export const runtime = "nodejs";
 
 const MAX_WEBHOOK_BYTES = 16_384;
 
 export async function POST(request: Request) {
+  const disabled = rejectPaymentInReadOnlyDevelopment();
+  if (disabled) return disabled;
+
   const url = new URL(request.url);
   const queryType = url.searchParams.get("type");
   const secret = process.env.MERCADO_PAGO_ORDERS_WEBHOOK_SECRET;

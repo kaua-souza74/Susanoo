@@ -15,6 +15,7 @@ import {
   Store,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { PageSkeleton } from "@/components/ui/skeleton";
 
 type AccountRole = "client" | "developer";
 type RegisterStatus = "idle" | "loading" | "success";
@@ -204,7 +205,7 @@ function RegisterForm() {
       </form>
 
       <p className="mt-5 text-center text-sm text-white/40">
-        Já possui acesso? <Link href="/login" className="font-bold text-white hover:text-violet-300 hover:underline">Fazer login</Link>
+        Já tem uma conta? <Link href="/login" className="font-bold text-white hover:text-violet-300 hover:underline">Entrar</Link>
       </p>
     </motion.div>
   );
@@ -212,7 +213,7 @@ function RegisterForm() {
 
 export default function RegisterPage() {
   return (
-    <Suspense fallback={<div className="flex items-center justify-center p-12"><LoaderCircle className="h-7 w-7 animate-spin text-violet-400" /></div>}>
+    <Suspense fallback={<PageSkeleton variant="form" />}>
       <RegisterForm />
     </Suspense>
   );

@@ -1,5 +1,5 @@
 "use client";
-import Image from "next/image";
+import { ProgressiveImage } from "@/components/ui/progressive-image";
 import logoClaro from "@/Assets/claro.png"; // White logo (for dark background)
 import logoEscuro from "@/Assets/escuro.png"; // Dark logo (for light background)
 
@@ -31,22 +31,24 @@ export function Logo({ className = "", size = "md" }: LogoProps) {
   return (
     <span className={`inline-flex items-center ${className}`}>
       {/* logoEscuro (Dark text logo) -> displayed in LIGHT MODE (dark:hidden) */}
-      <Image
-        src={logoEscuro}
+      <ProgressiveImage
+        src={logoEscuro.src}
         alt="Susanoo"
         width={width}
         height={height}
         className={`dark:hidden object-contain ${imgClass}`}
-        priority
+        loading="eager"
+        fetchPriority="high"
       />
       {/* logoClaro (White text logo) -> displayed in DARK MODE (hidden dark:block) */}
-      <Image
-        src={logoClaro}
+      <ProgressiveImage
+        src={logoClaro.src}
         alt="Susanoo"
         width={width}
         height={height}
         className={`hidden dark:block object-contain ${imgClass}`}
-        priority
+        loading="eager"
+        fetchPriority="high"
       />
     </span>
   );

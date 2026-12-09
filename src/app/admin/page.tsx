@@ -1,170 +1,273 @@
 "use client";
-import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
-import { Users, TrendingUp, Clock, MessageSquareText, LayoutList, Rocket, ArrowRight, Bell } from "lucide-react";
-import { motion } from "framer-motion";
-import { useRouter } from "next/navigation";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { MotionConfig, motion } from "framer-motion";
+import { ArrowUpRight, Code2, FolderKanban, Inbox, ShieldCheck, Users, Wallet } from "lucide-react";
+import { AdminHero, type Activity } from "@/components/admin/AdminHero";
+import { CountUp, SpotlightCard } from "@/components/dev-home/effects";
+import { AreaChart, AreaChartLoading, BarChart, BarChartLoading, HBarChart, HBarChartLoading, RingChart, RingChartLoading, Sparkline, type Point } from "@/components/dev-home/charts";
+import { PROJECT_STAGES, projectStage } from "@/lib/project-stage";
+
+type Project = { id: string; name: string; description: string | null; created_at: string; status: string | null; manual_progress: number | null; deploy_url: string | null; developer_id: string | null };
+type Template = { id: string; name: string; price: number | string | null; status: string; views: number | null; created_at: string };
+type Overview = {
+  stats: { clients: number; activeProjects: number; pendingTasks: number; developers: number; pendingTemplates: number };
+  projects: Project[];
+  templates: Template[];
+  signups: { created_at: string; role: string }[];
+  requests: { id: string; status: string; created_at: string; project_name: string }[];
+  recentClients: { id: string; name: string | null; email: string | null; avatar_url: string | null; created_at: string }[];
+};
+
+const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: n % 1 ? 2 : 0 });
+const dayKey = (d: Date) => d.toISOString().slice(0, 10);
+const dayLabel = (d: Date) => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }).replace(".", "");
+const templateIdOf = (desc: string | null) => /Origem: marketplace_template:([0-9a-f-]{36})\./i.exec(desc ?? "")?.[1]?.toLowerCase() ?? null;
+// Paleta neutra: tons do texto do tema; só a etapa "No ar" usa a cor de destaque.
+const STAGE_COLORS = [15, 28, 42, 58, 75].map((o) => `color-mix(in srgb, var(--foreground) ${o}%, transparent)`).concat("var(--accent)");
+const OPEN_REQUEST = new Set(["submitted", "pending", "new", "open", "em_conversa", "orcamento_enviado"]);
+const fade = (i: number) => ({ initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.55, delay: 0.06 * i, ease: [0.16, 1, 0.3, 1] as const } });
 
 export default function AdminOverview() {
-    const [stats, setStats] = useState({ clients: 0, activeProjects: 0, pendingTasks: 0 });
-    const [clientInterests, setClientInterests] = useState<any[]>([]);
-    const router = useRouter();
+  const [data, setData] = useState<Overview | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-    useEffect(() => {
-        const load = async () => {
-            const { count: clientsCount } = await supabase.from('profiles').select('*', { count: 'exact', head: true });
-            const { data: projs } = await supabase.from('projects').select('*, tasks(*)');
-            
-            let pTasks = 0;
-            if (projs) {
-                projs.forEach(p => {
-                    const pendentes = p.tasks?.filter((t: any) => t.status !== 'done').length || 0;
-                    pTasks += pendentes;
-                });
-            }
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/overview", { cache: "no-store" })
+      .then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error || "Não foi possível carregar o painel."); return j as Overview; })
+      .then((j) => { if (active) setData(j); })
+      .catch((e) => { if (active) setError(e instanceof Error ? e.message : "Não foi possível carregar o painel."); });
+    return () => { active = false; };
+  }, []);
 
-            setStats({
-                clients: clientsCount || 0,
-                activeProjects: projs?.length || 0,
-                pendingTasks: pTasks || 0
-            });
+  const loading = !data && !error;
 
-            // Carrega pesquisas de interesses reais do banco
-            const { data: interests } = await supabase
-                .from('client_interests')
-                .select('*')
-                .order('created_at', { ascending: false });
-            if (interests) {
-                setClientInterests(interests);
-            }
-        };
-        load();
-    }, []);
+  const m = useMemo(() => {
+    const projects = data?.projects ?? [];
+    const templates = data?.templates ?? [];
+    const priceById = new Map(templates.map((t) => [t.id.toLowerCase(), Number(t.price) || 0]));
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const days = (n: number) => Array.from({ length: n }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() - (n - 1 - i)); return d; });
 
-    const hqModules = [
-        { id: 'teams', title: 'Equipes & Clientes (Teams)', desc: 'Responda a todos os clientes em tempo real numa interface unificada.', icon: <MessageSquareText className="w-8 h-8"/>, path: '/admin/chat', color: 'from-blue-600 to-blue-900', border: 'border-blue-500/30' },
-        { id: 'trello', title: 'Progresso & Tarefas', desc: 'Painel mestre com todas as tarefas da agência para manipulação e sincronização de progresso com clientes.', icon: <LayoutList className="w-8 h-8"/>, path: '/admin/tasks', color: 'from-accent to-[#581c87]', border: 'border-accent/30' },
-        { id: 'deploy', title: 'Publicação de Sites', desc: 'Central de domínios, Vercel e links de produção entregues aos clientes.', icon: <Rocket className="w-8 h-8"/>, path: '/admin/deploy', color: 'from-emerald-600 to-emerald-900', border: 'border-emerald-500/30' },
-        { id: 'add-site', title: 'Adicionar Site ao Portfólio', desc: 'Cadastre novos sites, gerencie as vitrines de 10 fotos e preços no marketplace.', icon: <LayoutList className="w-8 h-8"/>, path: '/admin/add-site', color: 'from-purple-500 to-purple-800', border: 'border-purple-500/20' },
-        { id: 'timeline', title: 'Cronograma Master', desc: 'Gerencie os marcos e o progresso das etapas de cada projeto dos clientes.', icon: <Clock className="w-8 h-8"/>, path: '/admin/timeline', color: 'from-orange-500 to-orange-800', border: 'border-orange-500/20' },
-        { id: 'notifications', title: 'Notificações Globais', desc: 'Histórico operacional, alertas do sistema e avisos operacionais.', icon: <Bell className="w-8 h-8"/>, path: '/admin/notifications', color: 'from-red-600 to-red-950', border: 'border-red-500/30' },
-        { id: 'clients', title: 'Simulador de Visão', desc: 'Acesse como se fosse o cliente para conferir a experiência do portal deles.', icon: <Users className="w-8 h-8"/>, path: '/admin/clients', color: 'from-[#333] to-[#111]', border: 'border-surface-border' },
-    ];
+    const revByDay = new Map<string, number>();
+    const salesByTemplate = new Map<string, number>();
+    let revenue = 0;
+    for (const p of projects) {
+      const id = templateIdOf(p.description);
+      const price = id ? priceById.get(id) : undefined;
+      if (!id || price === undefined) continue;
+      revenue += price;
+      salesByTemplate.set(id, (salesByTemplate.get(id) ?? 0) + 1);
+      const k = dayKey(new Date(p.created_at));
+      revByDay.set(k, (revByDay.get(k) ?? 0) + price);
+    }
+    let acc = 0;
+    const revenueSeries: Point[] = days(30).map((d) => { acc += revByDay.get(dayKey(d)) ?? 0; return { label: dayLabel(d), value: acc }; });
 
-    return (
-        <div className="flex-1 overflow-x-hidden overflow-y-auto bg-background p-5 transition-colors duration-300 sm:p-8 lg:p-10 2xl:p-16">
-            <motion.div initial={{opacity:0, y:-10}} animate={{opacity:1, y:0}} className="mb-14">
-                <h1 className="text-4xl md:text-5xl font-black tracking-tighter text-foreground mb-3">Suprema Mestra</h1>
-                <p className="text-foreground/60 font-medium text-lg max-w-2xl leading-relaxed">
-                    Você está no núcleo de operações da Agência. Navegue para o módulo de tarefas, chats ou controle global de deployments.
-                </p>
+    const signupsByDay = new Map<string, number>();
+    for (const s of data?.signups ?? []) if (s.role === "client") { const k = dayKey(new Date(s.created_at)); signupsByDay.set(k, (signupsByDay.get(k) ?? 0) + 1); }
+    const signupSeries: Point[] = days(14).map((d) => ({ label: dayLabel(d), value: signupsByDay.get(dayKey(d)) ?? 0 }));
+    const signups30 = days(30).reduce((a, d) => a + (signupsByDay.get(dayKey(d)) ?? 0), 0);
+
+    const stageCounts = PROJECT_STAGES.map(() => 0);
+    for (const p of projects) stageCounts[projectStage(p)]! += 1;
+    const stageSegments = PROJECT_STAGES.map((st, i) => ({ label: st.label, value: stageCounts[i]!, color: STAGE_COLORS[i]! }));
+
+    const topTemplates: Point[] = [...templates]
+      .map((t) => ({ label: t.name, value: salesByTemplate.get(t.id.toLowerCase()) ?? 0 }))
+      .filter((t) => t.value > 0).sort((a, b) => b.value - a.value).slice(0, 5);
+    const live = stageCounts[stageCounts.length - 1] ?? 0;
+    const withoutDev = projects.filter((p) => !p.developer_id && !p.deploy_url).length;
+    const openRequests = (data?.requests ?? []).filter((r) => OPEN_REQUEST.has(String(r.status).toLowerCase())).length;
+    const projByDay = new Map<string, number>();
+    for (const p of projects) { const k = dayKey(new Date(p.created_at)); projByDay.set(k, (projByDay.get(k) ?? 0) + 1); }
+    const projectSpark = days(14).map((d) => projByDay.get(dayKey(d)) ?? 0);
+    let accP = 0; const revenueSpark = days(14).map((d) => (accP += revByDay.get(dayKey(d)) ?? 0));
+    const todayKey = dayKey(today);
+    return { projectSpark, revenueSpark, revenueToday: revByDay.get(todayKey) ?? 0, revenue, sales: [...salesByTemplate.values()].reduce((a, b) => a + b, 0), revenueSeries, signupSeries, signups30, stageSegments, topTemplates, live, withoutDev, openRequests, last30: revenueSeries.at(-1)?.value ?? 0 };
+  }, [data]);
+
+  const stats = data?.stats;
+  const attention = [
+    { label: "Sites esperando moderação", value: stats?.pendingTemplates ?? 0, href: "/admin/marketplace", icon: ShieldCheck },
+    { label: "Pedidos sob medida em aberto", value: m.openRequests, href: "/admin/requests", icon: Inbox },
+    { label: "Projetos sem desenvolvedor", value: m.withoutDev, href: "/admin/add-site", icon: Code2 },
+    { label: "Tarefas não concluídas", value: stats?.pendingTasks ?? 0, href: "/admin/tasks", icon: FolderKanban },
+  ];
+  const activity: Activity[] = useMemo(() => [
+    ...(data?.recentClients ?? []).map((c) => ({ id: `c${c.id}`, when: c.created_at, kind: "client" as const, text: `${c.name || c.email || "Alguém"} criou uma conta` })),
+    ...(data?.projects ?? []).slice(0, 8).map((p) => ({ id: `p${p.id}`, when: p.created_at, kind: "project" as const, text: `Novo projeto: ${p.name}` })),
+    ...(data?.requests ?? []).map((r) => ({ id: `r${r.id}`, when: r.created_at, kind: "request" as const, text: `Pedido sob medida: ${r.project_name}` })),
+    ...(data?.templates ?? []).map((t) => ({ id: `t${t.id}`, when: t.created_at, kind: "template" as const, text: `Site enviado ao Marketplace: ${t.name}` })),
+  ].filter((a) => a.when).sort((a, b) => new Date(b.when).getTime() - new Date(a.when).getTime()), [data]);
+
+  const kpis = [
+    { label: "Faturamento", spark: m.revenueSpark, value: m.revenue, format: brl, icon: Wallet, hint: `${m.sales} ${m.sales === 1 ? "venda" : "vendas"} pelo Marketplace` },
+    { label: "Clientes", spark: m.signupSeries.map((p) => p.value), value: stats?.clients ?? 0, icon: Users, hint: `+${m.signups30} nos últimos 30 dias` },
+    { label: "Projetos", spark: m.projectSpark, value: stats?.activeProjects ?? 0, icon: FolderKanban, hint: `${m.live} no ar` },
+    { label: "Desenvolvedores", spark: undefined as number[] | undefined, value: stats?.developers ?? 0, icon: Code2, hint: `${data?.templates.filter((t) => t.status === "approved").length ?? 0} sites à venda` },
+  ];
+
+  return (
+    <MotionConfig>
+      <div className="custom-scrollbar relative flex-1 overflow-y-auto bg-background text-foreground">
+        <AdminHero
+          loading={loading}
+          triage={attention}
+          revenueToday={m.revenueToday > 0 ? brl(m.revenueToday) : ""}
+          rings={[
+            { label: "Clientes", value: stats?.clients ?? 0, color: "color-mix(in srgb, #7dd3fc 55%, #71717a)" },
+            { label: "Desenvolvedores", value: stats?.developers ?? 0, color: "color-mix(in srgb, #86efac 50%, #71717a)" },
+            { label: "Projetos", value: stats?.activeProjects ?? 0, color: "color-mix(in srgb, var(--accent) 70%, #71717a)" },
+          ]}
+          activity={activity}
+        />
+
+        <div className="mx-auto w-full max-w-7xl space-y-6 px-4 pb-24 pt-8 sm:px-8">
+          {error && <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/5 p-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
+
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+            {kpis.map((k, i) => (
+              <motion.div key={k.label} {...fade(i + 3)}>
+                <SpotlightCard className={`group h-full overflow-hidden p-0 ${i === 0 ? "ring-1 ring-accent/25" : ""}`}>
+                  {i === 0 && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent/70 to-transparent" />}
+                  <div className="relative p-5 pb-3">
+                    <div className="flex items-center gap-2 text-[13px] text-foreground/60">
+                      <k.icon className="h-3.5 w-3.5" /> {k.label}
+                    </div>
+                    <p className={`mt-3 font-semibold tracking-[-0.03em] tabular-nums ${i === 0 ? "text-3xl sm:text-4xl" : "text-2xl sm:text-3xl"}`}>
+                      {loading ? <span className="inline-block h-8 w-24 animate-pulse rounded-md bg-foreground/[0.08]" /> : <CountUp value={k.value} format={k.format} />}
+                    </p>
+                    <p className="mt-1 text-xs text-foreground/55">{loading ? " " : k.hint}</p>
+                  </div>
+                  <div className="px-1 pb-1">
+                    {!loading && k.spark && k.spark.some((v) => v > 0) ? <Sparkline data={k.spark} accent={i === 0} /> : <div className="mx-4 mb-4 h-px bg-surface-border" />}
+                  </div>
+                </SpotlightCard>
+              </motion.div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <motion.div {...fade(7)} className="lg:col-span-3">
+              <SpotlightCard className="h-full p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-medium">Faturamento acumulado</h2>
+                    <p className="mt-0.5 text-xs text-foreground/55">Últimos 30 dias, pelo preço dos sites vendidos no Marketplace</p>
+                  </div>
+                  <p className="text-2xl font-semibold tracking-tight">{loading ? "—" : <CountUp value={m.last30} format={brl} />}</p>
+                </div>
+                <div className="mt-6">{loading ? <AreaChartLoading label="Carregando faturamento" /> : <AreaChart data={m.revenueSeries} format={brl} emptyLabel="Nenhuma venda nos últimos 30 dias." />}</div>
+              </SpotlightCard>
             </motion.div>
 
-            {/* Core KPIs Modificados para visual ultra clean */}
-            <motion.div initial={{opacity:0, y:20}} animate={{opacity:1, y:0}} transition={{delay:0.1}} className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
-                <div className="bg-surface border border-surface-border p-8 rounded-[32px] flex items-center justify-between shadow-xl transition-colors duration-300">
-                    <div>
-                        <p className="text-foreground/40 font-bold text-[11px] uppercase tracking-[0.2em] mb-2">Total de Clientes</p>
-                        <h3 className="text-5xl font-black text-foreground">{stats.clients}</h3>
-                    </div>
-                    <div className="w-14 h-14 bg-background rounded-2xl flex items-center justify-center border border-surface-border transition-colors duration-300">
-                        <Users className="w-6 h-6 text-foreground/60" />
-                    </div>
-                </div>
-                
-                <div className="bg-surface border border-surface-border p-8 rounded-[32px] flex items-center justify-between shadow-xl transition-colors duration-300">
-                    <div>
-                        <p className="text-foreground/40 font-bold text-[11px] uppercase tracking-[0.2em] mb-2">Projetos Ativos</p>
-                        <h3 className="text-5xl font-black text-foreground">{stats.activeProjects}</h3>
-                    </div>
-                    <div className="w-14 h-14 bg-background rounded-2xl flex items-center justify-center border border-surface-border transition-colors duration-300">
-                        <TrendingUp className="w-6 h-6 text-foreground/60" />
-                    </div>
-                </div>
+          </div>
 
-                <div className="bg-surface border border-surface-border p-8 rounded-[32px] flex items-center justify-between shadow-xl relative overflow-hidden transition-colors duration-300">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-red-500/10 blur-[40px] rounded-full"></div>
-                    <div className="relative z-10">
-                        <p className="text-red-500/80 font-bold text-[11px] uppercase tracking-[0.2em] mb-2">Demandas Pendentes</p>
-                        <h3 className="text-5xl font-black text-foreground">{stats.pendingTasks}</h3>
-                    </div>
-                    <div className="w-14 h-14 bg-red-500/10 rounded-2xl flex items-center justify-center border border-red-500/20 relative z-10">
-                        <Clock className="w-6 h-6 text-red-500" />
-                    </div>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <motion.div {...fade(9)}>
+              <SpotlightCard className="h-full p-6">
+                <h2 className="text-sm font-medium">Projetos por etapa</h2>
+                <p className="mt-0.5 text-xs text-foreground/55">A mesma etapa que dev e cliente veem</p>
+                <div className="mt-6">
+                  {loading ? <RingChartLoading /> : <RingChart segments={m.stageSegments} center={<><span className="text-3xl font-semibold tabular-nums"><CountUp value={stats?.activeProjects ?? 0} /></span><span className="text-xs text-foreground/55">projetos</span></>} />}
                 </div>
-            </motion.div>
-
-            {/* Seção de Inteligência de Mercado & Segmentos Procurados */}
-            <motion.div initial={{opacity:0, y:20}} animate={{opacity:1, y:0}} transition={{delay:0.15}} className="mb-16">
-                <div className="flex items-center justify-between mb-6">
-                    <div>
-                        <h2 className="text-2xl font-bold text-foreground tracking-tight">Segmentos Mais Procurados Pelos Clientes</h2>
-                        <p className="text-foreground/50 text-sm mt-0.5">Preferências capturadas através de pesquisas no marketplace</p>
-                    </div>
-                    <span className="text-xs font-bold px-3 py-1 bg-surface border border-surface-border rounded-xl text-foreground/60">
-                        {clientInterests.length} {clientInterests.length === 1 ? 'pesquisa' : 'pesquisas'}
-                    </span>
-                </div>
-
-                {clientInterests.length === 0 ? (
-                    <div className="bg-surface border border-dashed border-surface-border rounded-3xl p-8 text-center flex flex-col items-center justify-center gap-2">
-                        <h4 className="font-bold text-sm text-foreground">Nenhuma pesquisa de cliente registrada ainda</h4>
-                        <p className="text-xs text-foreground/50 max-w-md leading-relaxed">
-                            Assim que os clientes responderem ao questionário de preferências na vitrine (Agro, Barbearia, Confeitaria, etc.), a distribuição de nichos e dados reais aparecerá aqui em tempo real.
-                        </p>
-                    </div>
-                ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-                        {(() => {
-                            const counts: Record<string, number> = {};
-                            clientInterests.forEach(ci => {
-                                if (ci.segment) counts[ci.segment] = (counts[ci.segment] || 0) + 1;
-                            });
-                            const total = clientInterests.length;
-                            return Object.entries(counts).map(([seg, count], idx) => {
-                                const pct = Math.round((count / total) * 100);
-                                return (
-                                    <div key={idx} className="p-5 rounded-2xl border border-surface-border bg-surface flex flex-col justify-between shadow-sm">
-                                        <span className="text-[10px] font-black uppercase tracking-wider block mb-1 text-accent">{pct}% do total</span>
-                                        <h4 className="font-bold text-sm text-foreground mb-2 leading-tight">{seg}</h4>
-                                        <span className="text-xs font-semibold text-foreground/50">{count} {count === 1 ? 'busca' : 'buscas'}</span>
-                                    </div>
-                                );
-                            });
-                        })()}
-                    </div>
-                )}
-            </motion.div>
-
-            <motion.div initial={{opacity:0, y:20}} animate={{opacity:1, y:0}} transition={{delay:0.2}} className="mb-8">
-                <h2 className="text-2xl font-bold text-foreground tracking-tight mb-8">Plataformas de Operação Integrada</h2>
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-6xl">
-                    {hqModules.map((mod, i) => (
-                        <motion.div 
-                            initial={{opacity: 0, scale: 0.98}} animate={{opacity: 1, scale: 1}} transition={{delay: i * 0.1}}
-                            key={mod.id} 
-                            onClick={() => router.push(mod.path)} 
-                            className={`bg-surface border ${mod.border} p-8 rounded-[32px] flex flex-col justify-between hover:bg-foreground/5 transition-all cursor-pointer group shadow-2xl overflow-hidden relative min-h-[220px]`}
-                        >
-                            <div className={`absolute -bottom-10 -right-10 w-48 h-48 bg-gradient-to-br ${mod.color} blur-[80px] rounded-full opacity-20 group-hover:opacity-40 transition-opacity`}></div>
-                            
-                            <div className="relative z-10 flex items-start justify-between mb-8">
-                                <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${mod.color} text-white flex items-center justify-center shadow-lg`}>
-                                    {mod.icon}
-                                </div>
-                                <button className="w-10 h-10 rounded-full bg-background border border-surface-border flex items-center justify-center text-foreground/50 group-hover:text-foreground group-hover:border-foreground transition-all">
-                                    <ArrowRight className="w-4 h-4"/>
-                                </button>
-                            </div>
-                            <div className="relative z-10">
-                                <h3 className="text-xl font-bold text-foreground tracking-tight mb-2">{mod.title}</h3>
-                                <p className="text-foreground/50 font-medium text-[14px] leading-relaxed">{mod.desc}</p>
-                            </div>
-                        </motion.div>
+                {!loading && (
+                  <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                    {m.stageSegments.map((s) => (
+                      <li key={s.label} className={`flex items-center gap-2 ${s.value ? "text-foreground/80" : "text-foreground/45"}`}>
+                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
+                        <span className="truncate">{s.label}</span>
+                        <span className="ml-auto tabular-nums">{s.value}</span>
+                      </li>
                     ))}
-                </div>
+                  </ul>
+                )}
+              </SpotlightCard>
             </motion.div>
+
+            <motion.div {...fade(10)}>
+              <SpotlightCard className="h-full p-6">
+                <div className="flex items-baseline justify-between">
+                  <div>
+                    <h2 className="text-sm font-medium">Novos clientes</h2>
+                    <p className="mt-0.5 text-xs text-foreground/55">Cadastros por dia, últimas 2 semanas</p>
+                  </div>
+                  <span className="text-xs tabular-nums text-foreground/55">{m.signupSeries.reduce((a, d) => a + d.value, 0)} no período</span>
+                </div>
+                <div className="mt-6">{loading ? <BarChartLoading /> : <BarChart data={m.signupSeries} format={(n) => `${n} ${n === 1 ? "cadastro" : "cadastros"}`} />}</div>
+              </SpotlightCard>
+            </motion.div>
+
+            <motion.div {...fade(11)}>
+              <SpotlightCard className="h-full p-6">
+                <h2 className="text-sm font-medium">Sites mais vendidos</h2>
+                <p className="mt-0.5 text-xs text-foreground/55">Vendas no Marketplace desde o início</p>
+                <div className="mt-6">
+                  {loading ? <HBarChartLoading /> : m.topTemplates.length ? <HBarChart data={m.topTemplates} color="bg-foreground/70" format={(n) => `${n} ${n === 1 ? "venda" : "vendas"}`} /> : <p className="py-10 text-center text-sm text-foreground/55">As vendas aparecem aqui assim que acontecerem.</p>}
+                </div>
+              </SpotlightCard>
+            </motion.div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <motion.div {...fade(12)} className="lg:col-span-2">
+              <SpotlightCard className="h-full p-6">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-medium">Projetos recentes</h2>
+                  <Link href="/admin/deploy" className="inline-flex items-center gap-1 text-xs text-foreground/60 hover:text-foreground">Ver todos <ArrowUpRight className="h-3 w-3" /></Link>
+                </div>
+                {loading ? <div className="mt-5 space-y-3">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-foreground/[0.05]" />)}</div> : (data?.projects.length ?? 0) === 0 ? (
+                  <p className="py-10 text-center text-sm text-foreground/55">Nenhum projeto ainda.</p>
+                ) : (
+                  <ul className="mt-4 divide-y divide-surface-border">
+                    {data!.projects.slice(0, 6).map((p) => {
+                      const st = projectStage(p);
+                      return (
+                        <li key={p.id} className="flex items-center gap-3 py-3">
+                          <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: STAGE_COLORS[st] }} />
+                          <p className="min-w-0 flex-1 truncate text-sm">{p.name}</p>
+                          {!p.developer_id && !p.deploy_url && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-600 dark:text-amber-400">Sem dev</span>}
+                          <span className="rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[11px] text-foreground/75">{PROJECT_STAGES[st]!.label}</span>
+                          <span className="hidden w-20 text-right text-xs text-foreground/50 sm:block">{new Date(p.created_at).toLocaleDateString("pt-BR", { day: "numeric", month: "short" }).replace(".", "")}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </SpotlightCard>
+            </motion.div>
+
+            <motion.div {...fade(13)}>
+              <SpotlightCard className="h-full p-6">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-medium">Clientes novos</h2>
+                  <Link href="/admin/clients" className="inline-flex items-center gap-1 text-xs text-foreground/60 hover:text-foreground">Ver todos <ArrowUpRight className="h-3 w-3" /></Link>
+                </div>
+                {loading ? <div className="mt-5 space-y-3">{[0, 1, 2, 3].map((i) => <div key={i} className="h-10 animate-pulse rounded-xl bg-foreground/[0.05]" />)}</div> : (
+                  <ul className="mt-4 space-y-3">
+                    {(data?.recentClients ?? []).map((c) => (
+                      <li key={c.id} className="flex items-center gap-3">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-foreground/[0.07] text-xs font-medium">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          {c.avatar_url ? <img src={c.avatar_url} alt="" className="h-full w-full object-cover" /> : (c.name || c.email || "?").charAt(0).toUpperCase()}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm">{c.name || "Sem nome"}</p>
+                          <p className="truncate text-xs text-foreground/50">{c.email}</p>
+                        </div>
+                        <span className="text-xs text-foreground/50">{new Date(c.created_at).toLocaleDateString("pt-BR", { day: "numeric", month: "short" }).replace(".", "")}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </SpotlightCard>
+            </motion.div>
+          </div>
         </div>
-    );
+      </div>
+    </MotionConfig>
+  );
 }

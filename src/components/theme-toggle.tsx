@@ -1,16 +1,22 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
+import { useId } from "react";
 import { useTheme } from "./theme-provider";
 
 export function ThemeToggle({ className = "" }: { className?: string }) {
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === "dark";
+  const clipId = useId();
+  const prefersReducedMotion = useReducedMotion();
 
   return (
     <button
       type="button"
-      onClick={toggleTheme}
+      onClick={(event) => {
+        const bounds = event.currentTarget.getBoundingClientRect();
+        toggleTheme({ x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 });
+      }}
       aria-label={isDark ? "Mudar para modo claro" : "Mudar para modo escuro"}
       title={isDark ? "Ativar Modo Claro" : "Ativar Modo Escuro"}
       className={`relative w-9 h-9 rounded-full flex items-center justify-center transition-all duration-300 active:scale-90 hover:scale-110 cursor-pointer outline-none border-0 shadow-none bg-transparent ${
@@ -27,18 +33,18 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
         viewBox="0 0 32 32"
         className="w-5 h-5"
       >
-        <clipPath id="susanoo-theme-toggle-clip">
+        <clipPath id={clipId}>
           <motion.path
             initial={false}
             animate={{ 
               y: isDark ? 10 : 0, 
               x: isDark ? -12 : 0 
             }}
-            transition={{ ease: "easeInOut", duration: 0.35 }}
+            transition={{ ease: "easeInOut", duration: prefersReducedMotion ? 0 : 0.24 }}
             d="M0-5h30a1 1 0 0 0 9 13v24H0Z"
           />
         </clipPath>
-        <g clipPath="url(#susanoo-theme-toggle-clip)">
+        <g clipPath={`url(#${clipId})`}>
           <motion.circle
             initial={false}
             r={isDark ? 10 : 7.5}
@@ -46,7 +52,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
               r: isDark ? 10 : 7.5,
               fill: isDark ? "#fbbf24" : "#f59e0b"
             }}
-            transition={{ ease: "easeInOut", duration: 0.35 }}
+            transition={{ ease: "easeInOut", duration: prefersReducedMotion ? 0 : 0.24 }}
             cx="16"
             cy="16"
           />
@@ -57,7 +63,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
               scale: isDark ? 0.3 : 1,
               opacity: isDark ? 0 : 1,
             }}
-            transition={{ ease: "easeInOut", duration: 0.35 }}
+            transition={{ ease: "easeInOut", duration: prefersReducedMotion ? 0 : 0.24 }}
             stroke="currentColor"
             strokeWidth="2"
           >
