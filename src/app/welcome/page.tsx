@@ -185,6 +185,8 @@ export default function WelcomePage() {
   const [loading, setLoading] = useState(true);
   const [finishing, setFinishing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [oauthPreparationError, setOAuthPreparationError] = useState<string | null>(null);
+  const [oauthNotice, setOAuthNotice] = useState<string | null>(null);
 
   const slides = role === "developer" ? DEVELOPER_SLIDES : CLIENT_SLIDES;
   const choices = role === "developer" ? DEVELOPER_CHOICES : CLIENT_CHOICES;
@@ -198,6 +200,43 @@ export default function WelcomePage() {
       if (!active) return;
       if (!user) { router.replace("/login"); return; }
       if (isUserAdmin(user)) { router.replace("/admin"); return; }
+
+      const pendingRole = localStorage.getItem("susanoo_oauth_signup_role");
+      if (pendingRole === "client" || pendingRole === "developer") {
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (!session || session.user.id !== user.id) {
+            setOAuthPreparationError("Não conseguimos confirmar sua sessão depois do OAuth. Tente novamente ou entre pela tela de login.");
+            setLoading(false);
+            return;
+          }
+
+          const response = await fetch("/api/auth/complete-oauth-signup", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${session.access_token}`,
+            },
+            body: JSON.stringify({ role: pendingRole }),
+            cache: "no-store",
+          });
+          const result = await response.json().catch(() => null) as { role?: string; assigned?: boolean } | null;
+          if (!response.ok || (result?.role !== "client" && result?.role !== "developer")) {
+            setOAuthPreparationError("Sua conta entrou, mas não conseguimos concluir a configuração do perfil. Tente novamente.");
+            setLoading(false);
+            return;
+          }
+
+          localStorage.removeItem("susanoo_oauth_signup_role");
+          if (result.role !== pendingRole) {
+            setOAuthNotice(`Esta conta já existia como ${result.role === "developer" ? "desenvolvedor" : "cliente"}; mantivemos o tipo de perfil atual.`);
+          }
+        } catch {
+          setOAuthPreparationError("Sua conta entrou, mas houve uma falha de conexão ao configurar o perfil. Tente novamente.");
+          setLoading(false);
+          return;
+        }
+      }
 
       const storageKey = `susanoo:${user.id}:welcome-completed`;
       const { data: accountProfile } = await supabase.from("profiles").select("role, onboarding_completed, name").eq("id", user.id).maybeSingle();
@@ -260,6 +299,23 @@ export default function WelcomePage() {
         <section className="grid w-full max-w-5xl grid-cols-1 gap-8 rounded-3xl border border-white/10 bg-white/[0.03] p-8 md:grid-cols-2">
           <div className="space-y-4"><Skeleton className="h-10 w-3/4" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-4/5" /></div>
           <Skeleton className="h-64 rounded-2xl" />
+        </section>
+      </main>
+    );
+  }
+
+  if (oauthPreparationError) {
+    return (
+      <main className="dark flex min-h-svh items-center justify-center bg-[#050505] p-5 text-white">
+        <section className="w-full max-w-md rounded-3xl border border-white/10 bg-white/[0.03] p-7 text-center shadow-2xl sm:p-9">
+          <h1 className="text-2xl font-semibold tracking-tight">Quase lá</h1>
+          <p role="alert" className="mt-3 text-sm leading-relaxed text-red-300">{oauthPreparationError}</p>
+          <button type="button" onClick={() => window.location.reload()} className="mt-6 h-11 rounded-xl bg-white px-5 text-sm font-semibold text-black transition-colors hover:bg-white/90">
+            Tentar novamente
+          </button>
+          <button type="button" onClick={() => router.replace("/login")} className="ml-3 h-11 rounded-xl px-4 text-sm font-medium text-white/60 transition-colors hover:bg-white/5 hover:text-white">
+            Ir para login
+          </button>
         </section>
       </main>
     );
@@ -347,6 +403,7 @@ export default function WelcomePage() {
           </AnimatePresence>
 
           {errorMessage && <p role="alert" className="mt-3 text-center text-xs text-red-300">{errorMessage}</p>}
+          {oauthNotice && <p role="status" className="mt-3 text-center text-xs text-white/55">{oauthNotice}</p>}
 
           <footer className="mt-6 flex items-center justify-between gap-3 border-t border-white/[0.06] pt-5">
             <button type="button" onClick={() => go(step - 1)} disabled={step === 0 || finishing} className="flex h-10 items-center gap-1.5 rounded-lg px-3 text-[13px] text-white/55 transition-colors hover:bg-white/5 hover:text-white disabled:pointer-events-none disabled:opacity-0">

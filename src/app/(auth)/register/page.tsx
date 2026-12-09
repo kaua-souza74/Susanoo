@@ -16,9 +16,10 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { PageSkeleton } from "@/components/ui/skeleton";
-import { AuthAlert, OtpInput, describeAuthError } from "@/components/auth/auth-ui";
+import { AuthAlert, GitHubIcon, GoogleIcon, OtpInput, describeAuthError } from "@/components/auth/auth-ui";
 
 type AccountRole = "client" | "developer";
+type OAuthProvider = "google" | "github";
 type RegisterStatus = "idle" | "loading" | "success";
 type RegisterStep = "details" | "confirmation";
 
@@ -39,6 +40,7 @@ function RegisterForm() {
   const [resendIn, setResendIn] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [oauthLoading, setOAuthLoading] = useState<OAuthProvider | null>(null);
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -56,6 +58,24 @@ function RegisterForm() {
   const chooseRole = (nextRole: AccountRole) => {
     setRole(nextRole);
     router.replace(`/register?role=${nextRole}`, { scroll: false });
+  };
+
+  const handleOAuthSignup = async (provider: OAuthProvider) => {
+    setErrorMessage(null);
+    setInfoMessage(null);
+    setOAuthLoading(provider);
+    localStorage.setItem("susanoo_oauth_signup_role", role);
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: `${window.location.origin}/welcome` },
+    });
+
+    if (error) {
+      localStorage.removeItem("susanoo_oauth_signup_role");
+      setOAuthLoading(null);
+      setErrorMessage(describeAuthError(error.message, `Não foi possível continuar com ${provider === "google" ? "Google" : "GitHub"}. Tente novamente.`));
+    }
   };
 
   const handleRegister = async (event: React.FormEvent) => {
@@ -200,7 +220,7 @@ function RegisterForm() {
         <button
           type="button"
           onClick={() => chooseRole("client")}
-          disabled={status !== "idle"}
+          disabled={status !== "idle" || oauthLoading !== null}
           aria-pressed={role === "client"}
           className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-xs font-black transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${role === "client" ? "bg-violet-600 text-white shadow-lg shadow-violet-950/40" : "text-white/45 hover:bg-white/5 hover:text-white"}`}
         >
@@ -209,7 +229,7 @@ function RegisterForm() {
         <button
           type="button"
           onClick={() => chooseRole("developer")}
-          disabled={status !== "idle"}
+          disabled={status !== "idle" || oauthLoading !== null}
           aria-pressed={role === "developer"}
           className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-xs font-black transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${role === "developer" ? "bg-violet-600 text-white shadow-lg shadow-violet-950/40" : "text-white/45 hover:bg-white/5 hover:text-white"}`}
         >
@@ -234,6 +254,36 @@ function RegisterForm() {
         ) : null}
       </AnimatePresence>
       {infoMessage ? <div className="mb-4"><AuthAlert tone="info">{infoMessage}</AuthAlert></div> : null}
+
+      {step === "details" ? (
+        <>
+          <div className="mb-3 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => void handleOAuthSignup("google")}
+              disabled={status !== "idle" || oauthLoading !== null}
+              className="flex h-11 items-center justify-center gap-2 rounded-2xl bg-white px-3 text-xs font-bold text-[#171717] transition-colors hover:bg-white/90 disabled:pointer-events-none disabled:opacity-55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+            >
+              {oauthLoading === "google" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <GoogleIcon />}
+              {oauthLoading === "google" ? "Abrindo..." : "Google"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleOAuthSignup("github")}
+              disabled={status !== "idle" || oauthLoading !== null}
+              className="flex h-11 items-center justify-center gap-2 rounded-2xl bg-white/[0.06] px-3 text-xs font-bold text-white ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/10 disabled:pointer-events-none disabled:opacity-55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+            >
+              {oauthLoading === "github" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <GitHubIcon />}
+              {oauthLoading === "github" ? "Abrindo..." : "GitHub"}
+            </button>
+          </div>
+          <div className="mb-4 flex items-center gap-3 text-[11px] font-medium text-white/30" aria-hidden="true">
+            <span className="h-px flex-1 bg-white/10" />
+            ou crie com e-mail
+            <span className="h-px flex-1 bg-white/10" />
+          </div>
+        </>
+      ) : null}
 
       {step === "details" ? (
       <form onSubmit={handleRegister} className="flex flex-col gap-3.5">
@@ -356,4 +406,3 @@ export default function RegisterPage() {
     </Suspense>
   );
 }
-
