@@ -2,6 +2,7 @@ const allowedRequestKeys = new Set([
   "serviceId",
   "paymentMethod",
   "checkoutSessionId",
+  "cartItems",
 ]);
 
 const UUID_PATTERN =
@@ -11,6 +12,7 @@ export type SafeOrderRequest = {
   serviceId: string;
   paymentMethod: "pix" | "card";
   checkoutSessionId: string;
+  cartItems?: unknown;
 };
 
 export function parseOrderRequest(rawBody: string): SafeOrderRequest | null {
@@ -39,6 +41,7 @@ export function parseOrderRequest(rawBody: string): SafeOrderRequest | null {
     serviceId: value.serviceId,
     paymentMethod: value.paymentMethod,
     checkoutSessionId: value.checkoutSessionId,
+    ...(value.cartItems !== undefined ? { cartItems: value.cartItems } : {}),
   };
 }
 

@@ -7,6 +7,7 @@ import {
   type PaymentStatus,
 } from "./status";
 import { getSupabaseAdminClient } from "./supabase-admin";
+import { fulfillMarketplaceCartOrder } from "./marketplace-cart";
 
 export type PaymentOrder = {
   id: string;
@@ -150,6 +151,28 @@ export async function findPaymentOrderByExternalReference(
 }
 
 export async function syncPaymentOrderFromProvider(
+  paymentOrder: PaymentOrder,
+  snapshot: MercadoPagoOrderSnapshot,
+): Promise<PaymentOrder> {
+  const synced = await applyProviderSnapshot(paymentOrder, snapshot);
+  if (synced.status === "approved") {
+    try {
+      await fulfillMarketplaceCartOrder(synced);
+    } catch (error) {
+      console.error(JSON.stringify({
+        route: "payment-orders",
+        stage: "fulfillment_failed",
+        order_id: synced.id,
+        reason: error instanceof Error ? error.message : "unknown",
+      }));
+      // Sem 2xx o Mercado Pago reenvia o webhook e a entrega é refeita.
+      throw new PaymentOrderPersistenceError();
+    }
+  }
+  return synced;
+}
+
+async function applyProviderSnapshot(
   paymentOrder: PaymentOrder,
   snapshot: MercadoPagoOrderSnapshot,
 ): Promise<PaymentOrder> {

@@ -27,12 +27,18 @@ import {
   isServiceId,
 } from "@/lib/mercadopago/services";
 import { PaymentPersistenceConfigurationError } from "@/lib/mercadopago/supabase-admin";
+import {
+  MarketplaceCartError,
+  resolveCheckoutCharge,
+  savePaymentOrderItems,
+  type CheckoutCharge,
+} from "@/lib/mercadopago/marketplace-cart";
 import type { PixOrderResponse } from "@/lib/mercadopago/types";
 import { rejectPaymentInReadOnlyDevelopment } from "@/lib/mercadopago/development-guard";
 
 export const runtime = "nodejs";
 
-const MAX_REQUEST_BYTES = 1_024;
+const MAX_REQUEST_BYTES = 4_096;
 
 export async function POST(request: Request) {
   const disabled = rejectPaymentInReadOnlyDevelopment();
@@ -76,7 +82,25 @@ export async function POST(request: Request) {
   }
 
   const service = getServiceById(body.serviceId);
-  const checkoutMode = getMercadoPagoCheckoutMode(service.priceInCents);
+  let charge: CheckoutCharge;
+  try {
+    charge = await resolveCheckoutCharge(
+      service.id,
+      service.name,
+      service.priceInCents,
+      body.cartItems,
+      payer.userId,
+    );
+  } catch (error: unknown) {
+    if (error instanceof MarketplaceCartError) {
+      return errorResponse(error.message, error.status);
+    }
+    if (error instanceof PaymentPersistenceConfigurationError) {
+      return errorResponse("Serviço de pagamento indisponível.", 503);
+    }
+    return errorResponse("Não foi possível conferir o pedido.", 503);
+  }
+  const checkoutMode = getMercadoPagoCheckoutMode(charge.catalogAmountInCents);
   const providerPayer = getMercadoPagoPayer(checkoutMode, payer.email);
 
   try {
@@ -94,6 +118,10 @@ export async function POST(request: Request) {
       paymentOrder.amountInCents !== checkoutMode.amountInCents
     ) {
       return errorResponse("Sessão de checkout conflitante.", 409);
+    }
+
+    if (charge.cart && !(await savePaymentOrderItems(paymentOrder.id, charge.cart))) {
+      return errorResponse("O carrinho mudou desde o início do pagamento. Atualize a página.", 409);
     }
 
     if (paymentOrder.providerOrderId) {
@@ -115,7 +143,7 @@ export async function POST(request: Request) {
         processing_mode: "automatic",
         total_amount: amount,
         external_reference: paymentOrder.externalReference,
-        description: service.name,
+        description: charge.description,
         payer: {
           email: providerPayer.email,
           ...(providerPayer.firstName
@@ -159,6 +187,9 @@ export async function POST(request: Request) {
     }
     if (error instanceof PaymentOrderMismatchError) {
       return errorResponse("Inconsistência na ordem de pagamento.", 409);
+    }
+    if (error instanceof MarketplaceCartError) {
+      return errorResponse(error.message, error.status);
     }
     if (error instanceof PaymentOrderPersistenceError) {
       return errorResponse("Não foi possível registrar o pagamento.", 503);

@@ -307,6 +307,21 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
       };
    }, [mode, catalogRetry]);
 
+   const [responsible, setResponsible] = useState<{ id: string; name: string | null; avatar_url: string | null } | null>(null);
+   const activeDeveloperId: string | null = typeof activeProduct?.developer_id === "string" ? activeProduct.developer_id : null;
+   useEffect(() => {
+     setResponsible(null);
+     if (!activeDeveloperId) return;
+     let cancelled = false;
+     supabase
+       .from("public_profiles")
+       .select("id,name,avatar_url")
+       .eq("id", activeDeveloperId)
+       .maybeSingle()
+       .then(({ data }) => { if (!cancelled && data) setResponsible(data); });
+     return () => { cancelled = true; };
+   }, [activeDeveloperId]);
+
    const openProduct = (proj: any) => {
      setActiveProduct(proj);
      setDownloadError(null);
@@ -1042,6 +1057,30 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
                                          <p className="text-4xl font-semibold tabular-nums tracking-[-0.03em]">{formatCatalogPrice(activeProduct.price)}</p>
                                          {activeProduct.installments && <p className="mt-1 text-[13px] text-foreground/65">em até {activeProduct.installments}x no checkout</p>}
                                        </>
+                                     )}
+                                   </div>
+
+                                   <div className="mt-6 flex items-center gap-3 rounded-xl border border-surface-border p-3">
+                                     {responsible?.avatar_url ? (
+                                       // eslint-disable-next-line @next/next/no-img-element
+                                       <img src={responsible.avatar_url} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
+                                     ) : (
+                                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-foreground/[0.06] text-sm font-semibold uppercase text-foreground/60">
+                                         {(activeDeveloperId ? responsible?.name || "D" : "S").substring(0, 1)}
+                                       </div>
+                                     )}
+                                     <div className="min-w-0 flex-1">
+                                       <p className="text-[11px] uppercase tracking-wide text-foreground/50">Criado por</p>
+                                       <p className="truncate text-sm font-medium">{activeDeveloperId ? (responsible?.name || "Desenvolvedor") : "Equipe Susanoo"}</p>
+                                     </div>
+                                     {activeDeveloperId && (
+                                       <button
+                                         type="button"
+                                         onClick={() => { setActiveProduct(null); router.push(`/developers/${activeDeveloperId}`); }}
+                                         className="shrink-0 rounded-lg border border-surface-border px-3 py-1.5 text-[13px] font-medium transition-colors hover:bg-foreground/5"
+                                       >
+                                         Ver perfil
+                                       </button>
                                      )}
                                    </div>
 

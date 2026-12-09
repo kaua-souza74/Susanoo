@@ -44,9 +44,24 @@ const READ_ONLY_DEVELOPMENT =
 export function CheckoutExperience({
   service,
   brickDiagnosticsEnabled,
+  cartItems,
+  onApproved,
+  backHref = "/dashboard",
+  backLabel = "Voltar para a Susanoo",
+  successHref = "/dashboard",
+  successLabel = "Voltar ao painel",
+  summaryLines,
 }: {
   service: CheckoutService;
   brickDiagnosticsEnabled: boolean;
+  /** IDs dos anúncios quando o checkout é do carrinho do marketplace. */
+  cartItems?: string[];
+  onApproved?: () => void;
+  backHref?: string;
+  backLabel?: string;
+  successHref?: string;
+  successLabel?: string;
+  summaryLines?: { name: string; formattedPrice: string }[];
 }) {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("pix");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -147,6 +162,7 @@ export function CheckoutExperience({
           serviceId: service.id,
           paymentMethod,
           checkoutSessionId,
+          ...(cartItems ? { cartItems } : {}),
         }),
       });
 
@@ -182,8 +198,24 @@ export function CheckoutExperience({
     }
   }
 
-  if (order?.status === "approved") {
-    return <ApprovedPayment service={service} order={order} />;
+  const isApproved = order?.status === "approved" || cardStatus === "approved";
+  const onApprovedRef = useRef(onApproved);
+  useEffect(() => {
+    onApprovedRef.current = onApproved;
+  }, [onApproved]);
+  useEffect(() => {
+    if (isApproved) onApprovedRef.current?.();
+  }, [isApproved]);
+
+  if (isApproved) {
+    return (
+      <ApprovedPayment
+        service={service}
+        order={order}
+        successHref={successHref}
+        successLabel={successLabel}
+      />
+    );
   }
 
   return (
@@ -202,11 +234,11 @@ export function CheckoutExperience({
         <div className="grid flex-1 items-center gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-16 lg:py-14">
           <section className="mx-auto w-full max-w-2xl lg:mx-0">
             <Link
-              href="/dashboard"
+              href={backHref}
               className="mb-10 inline-flex items-center gap-2 text-sm font-bold text-white/45 transition-colors hover:text-white"
             >
               <ArrowLeft className="h-4 w-4" />
-              Voltar para a Susanoo
+              {backLabel}
             </Link>
 
             {order ? (
@@ -234,6 +266,7 @@ export function CheckoutExperience({
                     diagnosticsEnabled={brickDiagnosticsEnabled}
                     isSandbox={service.isSandbox}
                     serviceId={service.id}
+                    cartItems={cartItems}
                     sessionScope={service.sessionScope}
                     onStatusChange={setCardStatus}
                   />
@@ -255,6 +288,7 @@ export function CheckoutExperience({
             cardStatus={cardStatus}
             paymentMethod={paymentMethod}
             service={service}
+            summaryLines={summaryLines}
             readOnlyDevelopment={READ_ONLY_DEVELOPMENT}
           />
         </div>
@@ -423,8 +457,10 @@ function OrderSummary({
   cardStatus,
   paymentMethod,
   service,
+  summaryLines,
   readOnlyDevelopment,
 }: {
+  summaryLines?: { name: string; formattedPrice: string }[];
   isSubmitting: boolean;
   onSubmit: () => void;
   order: PixOrderResponse | null;
@@ -447,6 +483,16 @@ function OrderSummary({
           </p>
         ) : null}
         <p className="mt-2 text-sm leading-6 text-white/40">{service.description}</p>
+        {summaryLines?.length ? (
+          <ul className="mt-4 space-y-2 text-sm">
+            {summaryLines.map((line) => (
+              <li key={line.name} className="flex items-start justify-between gap-4">
+                <span className="min-w-0 truncate text-white/70">{line.name}</span>
+                <span className="shrink-0 tabular-nums text-white/55">{line.formattedPrice}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
       <div className="space-y-4 py-6 text-sm">
         <div className="flex items-center justify-between gap-4 text-white/45">
@@ -500,9 +546,13 @@ function OrderSummary({
 function ApprovedPayment({
   service,
   order,
+  successHref,
+  successLabel,
 }: {
   service: CheckoutService;
-  order: PixOrderResponse;
+  order: PixOrderResponse | null;
+  successHref: string;
+  successLabel: string;
 }) {
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#07060a] px-5 py-12 text-white">
@@ -514,11 +564,11 @@ function ApprovedPayment({
         <p className="mt-6 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-300">Pagamento aprovado</p>
         <h1 className="mt-3 text-3xl font-black tracking-[-0.04em] sm:text-4xl">Tudo certo.</h1>
         <p className="mt-4 text-sm leading-6 text-white/45">
-          Recebemos o pagamento de {service.formattedPrice} pelo serviço {service.name}. Seu projeto já pode seguir para a próxima etapa.
+          Recebemos o pagamento de {service.formattedPrice} referente a {service.name}. Seu projeto já pode seguir para a próxima etapa.
         </p>
-        <p className="mt-5 break-all text-[10px] font-bold uppercase tracking-[0.12em] text-white/20">Order {order.orderId}</p>
-        <Link href="/dashboard" className="mt-8 flex h-13 w-full items-center justify-center rounded-2xl bg-emerald-500 px-5 text-sm font-black text-[#04110b] transition-colors hover:bg-emerald-400">
-          Voltar ao painel
+        {order ? <p className="mt-5 break-all text-[10px] font-bold uppercase tracking-[0.12em] text-white/20">Order {order.orderId}</p> : null}
+        <Link href={successHref} className="mt-8 flex h-13 w-full items-center justify-center rounded-2xl bg-emerald-500 px-5 text-sm font-black text-[#04110b] transition-colors hover:bg-emerald-400">
+          {successLabel}
         </Link>
       </div>
     </main>

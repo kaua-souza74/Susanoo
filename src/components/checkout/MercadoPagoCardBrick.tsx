@@ -44,6 +44,7 @@ type MercadoPagoCardBrickProps = {
   diagnosticsEnabled: boolean;
   isSandbox: boolean;
   serviceId: ServiceId;
+  cartItems?: string[];
   sessionScope: string;
   onStatusChange?: (status: BrickPaymentResponse["status"] | null) => void;
 };
@@ -53,6 +54,7 @@ export function MercadoPagoCardBrick({
   diagnosticsEnabled,
   isSandbox,
   serviceId,
+  cartItems,
   sessionScope,
   onStatusChange,
 }: MercadoPagoCardBrickProps) {
@@ -168,6 +170,7 @@ export function MercadoPagoCardBrick({
           },
           body: JSON.stringify({
             serviceId,
+            ...(cartItems ? { cartItems } : {}),
             checkoutSessionId,
             deviceSessionId:
               deviceSessionIdRef.current ?? readMercadoPagoDeviceSessionId(),
@@ -226,6 +229,7 @@ export function MercadoPagoCardBrick({
       diagnosticsEnabled,
       onStatusChange,
       serviceId,
+      cartItems,
       sessionScope,
     ],
   );

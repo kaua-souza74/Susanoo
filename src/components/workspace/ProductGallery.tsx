@@ -82,8 +82,8 @@ export function ProductGallery({ images, name }: { images: string[]; name: strin
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[80] flex flex-col bg-black/95"
-              onClick={(e) => e.target === e.currentTarget && setFull(false)}
+              className="fixed inset-0 z-[1000] flex flex-col bg-black/95"
+              onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) setFull(false); }}
             >
               <div className="flex h-14 shrink-0 items-center justify-between px-4 text-sm text-white/80">
                 <span className="tabular-nums">{index + 1} de {count}</span>

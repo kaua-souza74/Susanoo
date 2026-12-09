@@ -18,7 +18,17 @@ const internalServices = {
     priceInCents: 100,
     deliveryLabel: "Teste interno — não inclui um projeto",
   },
+  // Carrinho do marketplace: o valor vem dos anúncios, calculado no servidor.
+  "marketplace-cart": {
+    id: "marketplace-cart",
+    name: "Compra no Marketplace Susanoo",
+    description: "Sites do marketplace selecionados no seu carrinho.",
+    priceInCents: 0,
+    deliveryLabel: "Site do marketplace",
+  },
 } as const;
+
+export const MARKETPLACE_CART_SERVICE_ID = "marketplace-cart" as const;
 
 export type ServiceId = keyof typeof services | keyof typeof internalServices;
 export type Service =
@@ -33,9 +43,9 @@ export function isServiceId(value: unknown): value is ServiceId {
 }
 
 export function getServiceById(serviceId: ServiceId): Service {
-  return serviceId === "internal-production-test"
-    ? internalServices[serviceId]
-    : services[serviceId];
+  return serviceId === "site-institucional"
+    ? services[serviceId]
+    : internalServices[serviceId];
 }
 
 export function formatPriceInBRL(priceInCents: number): string {

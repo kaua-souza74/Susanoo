@@ -3,6 +3,7 @@ const allowedRequestKeys = new Set([
   "checkoutSessionId",
   "deviceSessionId",
   "formData",
+  "cartItems",
 ]);
 const allowedFormDataKeys = new Set([
   "token",
@@ -28,6 +29,7 @@ const CONTROL_CHARACTER_PATTERN = /[\u0000-\u001f\u007f-\u009f]/;
 
 export type SafeBrickPaymentRequest = {
   serviceId: string;
+  cartItems?: unknown;
   checkoutSessionId: string;
   deviceSessionId: string | null;
   paymentMethod: "card";
@@ -99,6 +101,7 @@ export function parseBrickPaymentRequest(
 
   return {
     serviceId: value.serviceId,
+    ...(value.cartItems !== undefined ? { cartItems: value.cartItems } : {}),
     checkoutSessionId: value.checkoutSessionId,
     deviceSessionId,
     paymentMethod: "card",
