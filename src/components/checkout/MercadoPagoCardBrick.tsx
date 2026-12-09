@@ -45,6 +45,8 @@ type MercadoPagoCardBrickProps = {
   isSandbox: boolean;
   serviceId: ServiceId;
   cartItems?: string[];
+  /** Só o formulário, sem título nem quadro lateral (checkout do carrinho). */
+  compact?: boolean;
   sessionScope: string;
   onStatusChange?: (status: BrickPaymentResponse["status"] | null) => void;
 };
@@ -55,6 +57,7 @@ export function MercadoPagoCardBrick({
   isSandbox,
   serviceId,
   cartItems,
+  compact = false,
   sessionScope,
   onStatusChange,
 }: MercadoPagoCardBrickProps) {
@@ -258,8 +261,8 @@ export function MercadoPagoCardBrick({
   }
 
   return (
-    <section className="mt-5" aria-labelledby="card-brick-title">
-      <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <section className={compact ? "" : "mt-5"} aria-label={compact ? "Pagamento com cartão" : undefined} aria-labelledby={compact ? undefined : "card-brick-title"}>
+      <div className={compact ? "hidden" : "mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"}>
         <div>
           <h2 id="card-brick-title" className="text-2xl font-black tracking-[-0.03em] sm:text-3xl">
             Pagamento com cartão
@@ -275,8 +278,8 @@ export function MercadoPagoCardBrick({
         ) : null}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="relative min-h-72 overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#0d0b12] p-4 sm:p-6">
+      <div className={compact ? "" : "grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]"}>
+        <div className={compact ? "relative min-h-72 overflow-hidden rounded-2xl border border-surface-border bg-[#0d0b12] p-4 sm:p-5" : "relative min-h-72 overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#0d0b12] p-4 sm:p-6"}>
           {!isReady ? (
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#0d0b12]">
               <span className="h-6 w-6 animate-spin rounded-full border-2 border-accent/20 border-t-accent" />
@@ -328,7 +331,7 @@ export function MercadoPagoCardBrick({
           />
         </div>
 
-        <aside className="rounded-[1.75rem] border border-white/8 bg-white/[0.025] p-5">
+        <aside className={compact ? "hidden" : "rounded-[1.75rem] border border-white/8 bg-white/[0.025] p-5"}>
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent">
             <CreditCard className="h-5 w-5" />
           </div>

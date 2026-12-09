@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Barcode, Check, CreditCard, Loader2, Lock, MessageSquareText, PenLine, QrCode, RotateCcw, ShieldCheck, ShoppingBag, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Barcode, Check, Copy, CreditCard, ExternalLink, Loader2, Lock, MessageSquareText, PenLine, QrCode, RotateCcw, ShieldCheck, ShoppingBag, Trash2 } from "lucide-react";
+import { MercadoPagoCardBrick } from "@/components/checkout/MercadoPagoCardBrick";
+import type { PixOrderResponse } from "@/lib/mercadopago/types";
 import { useCart } from "@/components/CartContext";
 import { supabase } from "@/lib/supabase";
 import { loadMarketplaceSimulation, type SimulationItem } from "@/lib/commerce/marketplace-simulation.mjs";
@@ -33,8 +35,21 @@ export function MercadoPagoBadge({ className = "" }: { className?: string }) {
   );
 }
 
-export function MarketplaceSimulationCheckout() {
+const SANDBOX_AMOUNT_IN_CENTS = 5_000;
+const PIX_POLL_MS = 5_000;
+
+type RealPayment = { isSandbox: boolean; brickDiagnosticsEnabled: boolean };
+
+/**
+ * Checkout do carrinho. Sem `payment` é a simulação local (sem cobrança);
+ * com `payment` cobra de verdade pelo Mercado Pago (Pix e cartão).
+ */
+export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayment } = {}) {
+  const real = Boolean(payment);
+  const methods = real ? METHODS.filter(m => m.key !== "boleto") : METHODS;
   const { items, cartError, removeFromCart } = useCart();
+  const [pixOrder, setPixOrder] = useState<PixOrderResponse | null>(null);
+  const [copied, setCopied] = useState(false);
   const [catalog, setCatalog] = useState<SimulationItem[] | null>(null);
   const [checking, setChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -61,7 +76,75 @@ export function MarketplaceSimulationCheckout() {
   }, [itemsKey, step]);
 
   const lines = catalog ?? [];
-  const canContinue = !checking && !error && !cartError && lines.length > 0;
+  const hasConsultation = lines.some(line => line.amountInCents === null);
+  const canContinue = !checking && !error && !cartError && lines.length > 0 && !(real && hasConsultation);
+  const linesTotal = lines.reduce((sum, line) => sum + (line.amountInCents ?? 0), 0);
+  const chargeCents = payment?.isSandbox ? SANDBOX_AMOUNT_IN_CENTS : linesTotal;
+  const cartIds = lines.map(line => line.id.toLowerCase()).sort();
+  const sessionScope = `cart-${linesTotal}-${hashIds(cartIds)}`;
+
+  const finishReal = () => {
+    if (step === 2) return;
+    setPurchased(lines);
+    setProjectIds([]);
+    setStep(2);
+    void (async () => { for (const item of lines) await removeFromCart(item); })();
+  };
+
+  const createPix = async () => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session?.access_token) throw new Error("Entre na sua conta para continuar.");
+      const response = await fetch("/api/mercadopago/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session.access_token}` },
+        body: JSON.stringify({
+          serviceId: "marketplace-cart",
+          paymentMethod: "pix",
+          checkoutSessionId: checkoutSessionFor(sessionScope),
+          cartItems: cartIds,
+        }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.orderId) throw new Error(result?.error || "Não foi possível gerar o Pix.");
+      setPixOrder(result as PixOrderResponse);
+      if (result.status === "approved") finishReal();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Não foi possível gerar o Pix.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Acompanha o Pix até o Mercado Pago confirmar (o webhook também libera a compra).
+  const pixOrderId = pixOrder?.status === "pending" ? pixOrder.orderId : null;
+  useEffect(() => {
+    if (!pixOrderId) return;
+    let active = true;
+    const timer = window.setInterval(async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session || !active) return;
+      try {
+        const response = await fetch(`/api/mercadopago/order/${encodeURIComponent(pixOrderId)}`, {
+          headers: { Authorization: `Bearer ${data.session.access_token}` },
+          cache: "no-store",
+        });
+        const result = await response.json().catch(() => null);
+        if (!active || !response.ok || !result?.status) return;
+        setPixOrder(result as PixOrderResponse);
+        if (result.status === "approved") finishReal();
+      } catch { /* Uma falha pontual não interrompe o acompanhamento. */ }
+    }, PIX_POLL_MS);
+    return () => { active = false; window.clearInterval(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pixOrderId]);
+
+  const copyPix = async () => {
+    if (!pixOrder?.qrCode) return;
+    try { await navigator.clipboard.writeText(pixOrder.qrCode); setCopied(true); window.setTimeout(() => setCopied(false), 2_000); } catch { /* Sem permissão de área de transferência. */ }
+  };
 
   const confirm = async () => {
     setSubmitting(true);
@@ -166,12 +249,12 @@ export function MarketplaceSimulationCheckout() {
                 <motion.section key="pay" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.25, ease: EASE }} className="space-y-10">
                   <div>
                     <SectionTitle n={2} title="Forma de pagamento" desc="Escolha como prefere pagar." />
-                    <div role="radiogroup" aria-label="Forma de pagamento" className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      {METHODS.map(m => {
+                    <div role="radiogroup" aria-label="Forma de pagamento" className={`mt-5 grid grid-cols-1 gap-3 ${real ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+                      {methods.map(m => {
                         const active = method === m.key;
                         const Icon = m.icon;
                         return (
-                          <button key={m.key} type="button" role="radio" aria-checked={active} onClick={() => setMethod(m.key)} className={`relative flex flex-col items-start rounded-2xl border p-4 text-left transition-[border-color,background-color,box-shadow] ${active ? "border-accent/60 bg-accent/[0.08] shadow-[0_0_0_4px_color-mix(in_srgb,var(--accent)_12%,transparent)]" : "border-surface-border bg-surface hover:border-foreground/25"}`}>
+                          <button key={m.key} type="button" role="radio" aria-checked={active} onClick={() => { if (!pixOrder) setMethod(m.key); }} disabled={Boolean(pixOrder) && m.key !== method} className={`relative flex flex-col items-start rounded-2xl border p-4 text-left transition-[border-color,background-color,box-shadow] ${active ? "border-accent/60 bg-accent/[0.08] shadow-[0_0_0_4px_color-mix(in_srgb,var(--accent)_12%,transparent)]" : "border-surface-border bg-surface hover:border-foreground/25"}`}>
                             <span className="flex w-full items-center justify-between">
                               <Icon className={`h-5 w-5 ${active ? "text-accent" : "text-foreground/65"}`} />
                               <span className={`flex h-4 w-4 items-center justify-center rounded-full border transition-colors ${active ? "border-accent bg-accent" : "border-foreground/25"}`}>
@@ -190,6 +273,24 @@ export function MarketplaceSimulationCheckout() {
                         Você conclui o pagamento no ambiente seguro do <span className="font-medium text-[#00b1ea]">Mercado Pago</span>. A Susanoo não armazena dados de cartão.
                       </p>
                     </div>
+
+                    {real && method === "pix" && pixOrder && (
+                      <PixPanel order={pixOrder} copied={copied} onCopy={() => void copyPix()} amount={money(chargeCents)} />
+                    )}
+                    {real && method === "card" && payment && (
+                      <div className="mt-4">
+                        <MercadoPagoCardBrick
+                          compact
+                          amountInCents={chargeCents}
+                          diagnosticsEnabled={payment.brickDiagnosticsEnabled}
+                          isSandbox={payment.isSandbox}
+                          serviceId="marketplace-cart"
+                          cartItems={cartIds}
+                          sessionScope={sessionScope}
+                          onStatusChange={(status) => { if (status === "approved") finishReal(); }}
+                        />
+                      </div>
+                    )}
                   </div>
 
                   <div>
@@ -209,7 +310,7 @@ export function MarketplaceSimulationCheckout() {
                     </ol>
                   </div>
 
-                  <button type="button" onClick={() => setStep(0)} className="inline-flex items-center gap-1.5 text-[13px] text-foreground/70 transition-colors hover:text-foreground">
+                  <button type="button" onClick={() => { setStep(0); setPixOrder(null); }} className="inline-flex items-center gap-1.5 text-[13px] text-foreground/70 transition-colors hover:text-foreground">
                     <ArrowLeft className="h-3.5 w-3.5" /> Voltar ao carrinho
                   </button>
                 </motion.section>
@@ -225,6 +326,11 @@ export function MarketplaceSimulationCheckout() {
                       {purchased.length === 1 ? `${purchased[0]!.name} já está` : `Seus ${purchased.length} sites já estão`} em Minhas compras. A equipe vai entrar em contato pelo chat para começar o briefing.
                     </p>
                     <div className="mt-6 flex flex-wrap gap-2">
+                      {!projectIds.length ? (
+                        <Link href="/projects" className="group inline-flex h-10 items-center gap-1.5 rounded-lg bg-accent px-4 text-sm font-medium text-white transition-opacity hover:opacity-90">
+                          Ver em Minhas compras <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                        </Link>
+                      ) : <>
                       <Link href={`/timeline?project=${projectIds[0]}`} className="group inline-flex h-10 items-center gap-1.5 rounded-lg bg-accent px-4 text-sm font-medium text-white transition-opacity hover:opacity-90">
                         Acompanhar projeto <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                       </Link>
@@ -232,6 +338,7 @@ export function MarketplaceSimulationCheckout() {
                         <PenLine className="h-4 w-4" /> Personalizar site
                       </Link>
                       <Link href="/projects" className="inline-flex h-10 items-center px-3 text-sm text-foreground/70 transition-colors hover:text-foreground">Minhas compras</Link>
+                      </>}
                     </div>
                   </div>
 
@@ -275,7 +382,7 @@ export function MarketplaceSimulationCheckout() {
                 </ul>
                 <dl className="space-y-2 border-t border-surface-border p-5 text-[13px]">
                   <div className="flex justify-between text-foreground/70"><dt>Subtotal</dt><dd className="tabular-nums">{summaryUnknown ? "A definir" : money(summaryTotal)}</dd></div>
-                  {step >= 1 && <div className="flex justify-between text-foreground/70"><dt>Forma de pagamento</dt><dd>{METHODS.find(m => m.key === method)!.label}</dd></div>}
+                  {step >= 1 && <div className="flex justify-between text-foreground/70"><dt>Forma de pagamento</dt><dd>{methods.find(m => m.key === method)?.label}</dd></div>}
                   <div className="flex items-baseline justify-between pt-2">
                     <dt className="text-sm font-medium">Total</dt>
                     <dd className="text-2xl font-semibold tabular-nums tracking-[-0.02em]">
@@ -286,7 +393,7 @@ export function MarketplaceSimulationCheckout() {
                       </AnimatePresence>
                     </dd>
                   </div>
-                  {summaryUnknown && step !== 2 && <p className="text-xs leading-relaxed text-amber-500/90">Há itens sob consulta. O valor final é combinado com a equipe pelo chat.</p>}
+                  {summaryUnknown && step !== 2 && <p className="text-xs leading-relaxed text-amber-500/90">{real ? "Projetos da vitrine são sob consulta e não entram no pagamento. Remova-os e fale com a equipe pelo chat." : "Há itens sob consulta. O valor final é combinado com a equipe pelo chat."}</p>}
                 </dl>
 
                 {step !== 2 && (
@@ -297,13 +404,20 @@ export function MarketplaceSimulationCheckout() {
                         {checking ? "Conferindo itens…" : "Ir para pagamento"}
                         {!checking && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />}
                       </button>
+                    ) : real && method === "card" ? (
+                      <p className="flex items-center justify-center gap-2 text-center text-[13px] text-foreground/70"><CreditCard className="h-4 w-4" /> Preencha o cartão e toque em Pagar.</p>
+                    ) : real ? (
+                      <button type="button" disabled={submitting || !canContinue || Boolean(pixOrder)} onClick={() => void createPix()} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-accent to-[color-mix(in_srgb,var(--accent)_80%,black)] text-sm font-medium text-white shadow-[0_8px_24px_-8px_var(--accent)] transition-[filter,transform] hover:brightness-110 active:scale-[0.99] disabled:opacity-40 disabled:shadow-none">
+                        {submitting || pixOrder ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4" />}
+                        {submitting ? "Gerando Pix…" : pixOrder ? "Aguardando pagamento…" : `Gerar Pix de ${money(chargeCents)}`}
+                      </button>
                     ) : (
                       <button type="button" disabled={submitting || !canContinue} onClick={() => void confirm()} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-accent to-[color-mix(in_srgb,var(--accent)_80%,black)] text-sm font-medium text-white shadow-[0_8px_24px_-8px_var(--accent)] transition-[filter,transform] hover:brightness-110 active:scale-[0.99] disabled:opacity-40 disabled:shadow-none">
                         {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
                         {submitting ? "Confirmando…" : summaryUnknown ? "Confirmar pedido" : `Pagar ${money(summaryTotal)}`}
                       </button>
                     )}
-                    <p className="mt-3 text-center text-[11px] leading-relaxed text-foreground/50">Ambiente de testes: nenhum valor é cobrado.</p>
+                    <p className="mt-3 text-center text-[11px] leading-relaxed text-foreground/50">{!real ? "Ambiente de testes: nenhum valor é cobrado." : payment?.isSandbox ? `Ambiente de teste do Mercado Pago: cobrança fixa de ${money(SANDBOX_AMOUNT_IN_CENTS)}.` : "O valor só é cobrado depois que você confirma no Mercado Pago."}</p>
                   </div>
                 )}
 
@@ -371,5 +485,65 @@ function AnimatedCheck() {
         <motion.path d="M5 12.5l4.5 4.5L19 7.5" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.2, duration: 0.45, ease: EASE }} />
       </svg>
     </motion.span>
+  );
+}
+
+function hashIds(ids: string[]): string {
+  let hash = 0;
+  for (const char of ids.join("|")) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash.toString(36);
+}
+
+/** Uma sessão por carrinho/valor: repetir o clique reaproveita o mesmo pedido. */
+function checkoutSessionFor(scope: string): string {
+  const key = `susanoo_mp_checkout_marketplace-cart_${scope}`;
+  const existing = sessionStorage.getItem(key);
+  if (existing) return existing;
+  const created = crypto.randomUUID();
+  sessionStorage.setItem(key, created);
+  return created;
+}
+
+function PixPanel({ order, copied, onCopy, amount }: { order: PixOrderResponse; copied: boolean; onCopy: () => void; amount: string }) {
+  const failed = order.status === "rejected" || order.status === "cancelled";
+  return (
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }} className="mt-4 rounded-2xl border border-surface-border bg-surface p-5 sm:p-6">
+      <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+        <div className="mx-auto flex h-48 w-48 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-2 sm:mx-0">
+          {order.qrCodeBase64
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={`data:image/png;base64,${order.qrCodeBase64}`} alt="QR Code do Pix" className="h-full w-full" />
+            : <Loader2 className="h-6 w-6 animate-spin text-neutral-400" aria-label="Gerando QR Code" />}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">{failed ? "Pix não concluído" : "Pague com Pix"}</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-foreground/65">
+            {failed
+              ? "O Mercado Pago não confirmou este Pix. Volte ao carrinho e gere um novo."
+              : `Abra o app do seu banco, escaneie o QR Code ou use o Pix copia e cola. Valor: ${amount}.`}
+          </p>
+          {!failed && (
+            <>
+              <div className="mt-4 rounded-lg border border-surface-border bg-background/60 p-3 font-mono text-[11px] leading-relaxed text-foreground/70 break-all">
+                {order.qrCode ?? "Código sendo preparado pelo Mercado Pago."}
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button type="button" onClick={onCopy} disabled={!order.qrCode} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-foreground px-3.5 text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-40">
+                  {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? "Copiado" : "Copiar código"}
+                </button>
+                {order.ticketUrl && (
+                  <a href={order.ticketUrl} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] ring-1 ring-surface-border transition-colors hover:bg-foreground/5">
+                    Abrir no Mercado Pago <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                )}
+              </div>
+              <p className="mt-4 flex items-center gap-2 text-xs text-foreground/60">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" /> Aguardando a confirmação do pagamento. Esta tela atualiza sozinha.
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+    </motion.div>
   );
 }
