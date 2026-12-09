@@ -14,7 +14,6 @@ import {
   Truck,
   ShieldCheck,
   RefreshCw,
-  Instagram,
 } from "lucide-react";
 
 type Product = {
@@ -451,7 +450,20 @@ export default function StreetwearDemoPage() {
             </p>
             <div className="mt-6 flex gap-2">
               <a href="#" className="flex h-10 w-10 items-center justify-center rounded-full border border-black/15" aria-label="Instagram">
-                <Instagram className="h-4 w-4" />
+                <svg
+                  aria-hidden="true"
+                  className="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect x="3" y="3" width="18" height="18" rx="5" />
+                  <circle cx="12" cy="12" r="4" />
+                  <circle cx="17.5" cy="6.5" r="0.5" fill="currentColor" stroke="none" />
+                </svg>
               </a>
             </div>
           </div>

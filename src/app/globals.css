@@ -147,6 +147,7 @@ html.theme-reveal body * {
 }
 
 html {
+  position: relative;
   min-height: 100%;
   background: var(--background);
   color-scheme: light;

@@ -20,6 +20,8 @@ import {
   ArrowRight,
   ArrowUpRight,
   Eye,
+  Download,
+  LoaderCircle,
 } from "lucide-react";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { supabase } from "@/lib/supabase";
@@ -97,6 +99,9 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
     const [likesLoadError, setLikesLoadError] = useState(false);
    const [purchasedProjects, setPurchasedProjects] = useState<any[]>([]);
    const [purchasedTemplateIds, setPurchasedTemplateIds] = useState<string[]>([]);
+   const [completedTemplatePurchaseIds, setCompletedTemplatePurchaseIds] = useState<string[]>([]);
+   const [downloadPendingId, setDownloadPendingId] = useState<string | null>(null);
+   const [downloadError, setDownloadError] = useState<string | null>(null);
    const [customRequestOpen, setCustomRequestOpen] = useState(() => searchParams.get("customRequest") === "1");
    // Desenvolvedores também compram; só não podem comprar o que eles mesmos publicaram.
    const [viewerId, setViewerId] = useState<string | null>(null);
@@ -136,7 +141,7 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
            setViewerId(userId);
            const [projectsResult, marketplacePurchasesResult] = await Promise.all([
              supabase.from("projects").select("id,name,description").eq("client_id", userId),
-             supabase.from("marketplace_purchases").select("template_id").eq("buyer_id", userId),
+             supabase.from("marketplace_purchases").select("template_id,status").eq("buyer_id", userId),
            ]);
            if (projectsResult.error) {
              console.error("Erro ao carregar compras do usuário:", projectsResult.error);
@@ -153,9 +158,18 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
              ? []
              : (marketplacePurchasesResult.data ?? []).flatMap((purchase) => typeof purchase.template_id === "string" ? [purchase.template_id.toLowerCase()] : []);
            setPurchasedTemplateIds([...new Set([...templateIdsFromProjects, ...templateIdsFromPurchases])]);
+           const completedTemplateIds = marketplacePurchasesResult.error
+             ? []
+             : (marketplacePurchasesResult.data ?? []).flatMap((purchase) =>
+                 purchase.status === "completed" && typeof purchase.template_id === "string"
+                   ? [purchase.template_id.toLowerCase()]
+                   : [],
+               );
+           setCompletedTemplatePurchaseIds([...new Set(completedTemplateIds)]);
          } else {
            setPurchasedProjects([]);
            setPurchasedTemplateIds([]);
+           setCompletedTemplatePurchaseIds([]);
          }
 
           const likeKey = await getAccountStorageKey("liked_projects");
@@ -295,8 +309,43 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
 
    const openProduct = (proj: any) => {
      setActiveProduct(proj);
+     setDownloadError(null);
      setProductViewsCount(prev => prev + 1);
      setActiveTab("detalhes");
+   };
+
+   const handleDownloadTemplate = async (templateId: string) => {
+     const normalizedId = templateId.toLowerCase();
+     if (!completedTemplatePurchaseIds.includes(normalizedId) || downloadPendingId) return;
+
+     setDownloadError(null);
+     setDownloadPendingId(normalizedId);
+     try {
+       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+       if (sessionError || !session?.access_token || session.user.is_anonymous) {
+         throw new Error("Entre na sua conta para baixar o arquivo.");
+       }
+
+       const response = await fetch(`/api/marketplace/templates/${encodeURIComponent(normalizedId)}/download`, {
+         method: "GET",
+         headers: { Authorization: `Bearer ${session.access_token}` },
+         cache: "no-store",
+       });
+       const payload = await response.json().catch(() => null);
+       if (!response.ok || typeof payload?.url !== "string") {
+         throw new Error(typeof payload?.error === "string" ? payload.error : "Não foi possível preparar o download.");
+       }
+
+       const signedUrl = new URL(payload.url);
+       if (signedUrl.protocol !== "https:" && signedUrl.protocol !== "http:") {
+         throw new Error("O link de download recebido é inválido.");
+       }
+       window.location.assign(signedUrl.toString());
+     } catch (error) {
+       setDownloadError(error instanceof Error ? error.message : "Não foi possível preparar o download.");
+     } finally {
+       setDownloadPendingId(null);
+     }
    };
 
    const handleAddToCart = async (proj: any, e?: React.MouseEvent) => {
@@ -864,6 +913,9 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
                    const isGallery = activeProduct.catalog_source === "projects_gallery";
                    const isTemplateListing = activeProduct.catalog_source === "marketplace_templates";
                    const purchased = isPurchased(activeProduct);
+                   const hasCompletedZipPurchase = isTemplateListing
+                     && activeProduct.delivery_type === "zip"
+                     && completedTemplatePurchaseIds.includes(String(activeProduct.id ?? "").toLowerCase());
                    const inCart = isInCart(activeProduct);
                    const liked = likedProjectIds.includes(favoriteIdentity(activeProduct));
                    const kindLabel = isGallery ? "Site da vitrine" : activeProduct.category?.toLowerCase().includes("template") || !activeProduct.category ? "Template" : "Site pronto";
@@ -1013,6 +1065,22 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
                                            <button onClick={() => { setActiveProduct(null); router.push('/projects'); }} className="mt-2 text-[13px] text-foreground/70 transition-colors hover:text-foreground">
                                              Ver em Minhas compras →
                                            </button>
+                                         {hasCompletedZipPurchase && (
+                                           <div className="mt-4 border-t border-surface-border pt-4">
+                                             <button
+                                               type="button"
+                                               onClick={() => void handleDownloadTemplate(String(activeProduct.id))}
+                                               disabled={downloadPendingId !== null}
+                                               className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-70"
+                                             >
+                                               {downloadPendingId === String(activeProduct.id).toLowerCase()
+                                                 ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                                 : <Download className="h-4 w-4" aria-hidden="true" />}
+                                               {downloadPendingId === String(activeProduct.id).toLowerCase() ? "Preparando arquivo…" : "Baixar arquivo ZIP"}
+                                             </button>
+                                             {downloadError && <p role="alert" className="mt-2 text-xs leading-relaxed text-red-400">{downloadError}</p>}
+                                           </div>
+                                         )}
                                          </div>
                                        ) : isGallery ? (
                                          DEVELOPMENT_SIMULATION
