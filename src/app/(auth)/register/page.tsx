@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -16,9 +16,14 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { PageSkeleton } from "@/components/ui/skeleton";
+import { AuthAlert, OtpInput, describeAuthError } from "@/components/auth/auth-ui";
 
 type AccountRole = "client" | "developer";
 type RegisterStatus = "idle" | "loading" | "success";
+type RegisterStep = "details" | "confirmation";
+
+const OTP_LENGTH = 6;
+const RESEND_SECONDS = 60;
 
 function RegisterForm() {
   const searchParams = useSearchParams();
@@ -29,7 +34,17 @@ function RegisterForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [status, setStatus] = useState<RegisterStatus>("idle");
+  const [step, setStep] = useState<RegisterStep>("details");
+  const [verificationCode, setVerificationCode] = useState("");
+  const [resendIn, setResendIn] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = window.setTimeout(() => setResendIn((value) => value - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendIn]);
 
   const passwordChecks = useMemo(() => [
     { label: "8 caracteres", valid: password.length >= 8 },
@@ -47,11 +62,13 @@ function RegisterForm() {
     event.preventDefault();
     setStatus("loading");
     setErrorMessage(null);
+    setInfoMessage(null);
 
     const { data, error } = await supabase.auth.signUp({
-      email,
+      email: email.trim(),
       password,
       options: {
+        emailRedirectTo: `${window.location.origin}/welcome`,
         data: {
           full_name: name.trim(),
           role,
@@ -61,23 +78,104 @@ function RegisterForm() {
     });
 
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(
+        /rate limit|security purposes|too many/i.test(error.message)
+          ? describeAuthError(error.message, "Não foi possível criar a conta.")
+          : "Não foi possível criar a conta agora. Confira os dados e tente novamente mais tarde.",
+      );
       setStatus("idle");
       return;
     }
 
-    const userId = data.user?.id ?? "anonymous";
+    if (!data.user) {
+      setErrorMessage("Não foi possível iniciar a confirmação. Tente novamente em alguns instantes.");
+      setStatus("idle");
+      return;
+    }
+
+    if (!data.session) {
+      setStep("confirmation");
+      setVerificationCode("");
+      setResendIn(RESEND_SECONDS);
+      setInfoMessage("Se este e-mail puder ser cadastrado, enviaremos um código de confirmação. Verifique também o spam.");
+      setStatus("idle");
+      return;
+    }
+
+    finishRegistration(data.user.id);
+  };
+
+  const finishRegistration = (userId: string) => {
     const accountType = role === "developer" ? "Desenvolvedor" : "Comércio";
     localStorage.setItem("susanoo_profile_type", accountType);
-    localStorage.setItem(`susanoo:${userId}:welcome-completed`, "false");
+    localStorage.setItem("susanoo:" + userId + ":welcome-completed", "false");
     localStorage.setItem(
-      `susanoo:${userId}:${role === "developer" ? "dev-profile" : "client-profile"}`,
-      JSON.stringify({ name: name.trim(), email, completed: false }),
+      "susanoo:" + userId + ":" + (role === "developer" ? "dev-profile" : "client-profile"),
+      JSON.stringify({ name: name.trim(), email: email.trim(), completed: false }),
     );
     window.dispatchEvent(new Event("profileTypeChanged"));
 
     setStatus("success");
-    window.setTimeout(() => router.replace(data.session ? "/welcome" : "/login"), 900);
+    window.setTimeout(() => router.replace("/welcome"), 900);
+  };
+
+  const confirmRegistration = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setStatus("loading");
+    setErrorMessage(null);
+    setInfoMessage(null);
+
+    // Supabase usa type="email" para o OTP de confirmação e para o login por código.
+    const { data, error } = await supabase.auth.verifyOtp({
+      email: email.trim(),
+      token: verificationCode,
+      type: "email",
+    });
+
+    if (error) {
+      setErrorMessage(describeAuthError(error.message, "Código inválido ou expirado. Confira o código ou peça outro."));
+      setStatus("idle");
+      return;
+    }
+
+    if (!data.user || !data.session) {
+      setErrorMessage("O código foi confirmado, mas não conseguimos iniciar sua sessão. Tente entrar novamente.");
+      setStatus("idle");
+      return;
+    }
+
+    finishRegistration(data.user.id);
+  };
+
+  const resendConfirmationCode = async () => {
+    setStatus("loading");
+    setErrorMessage(null);
+    setInfoMessage(null);
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: email.trim(),
+      options: { emailRedirectTo: `${window.location.origin}/welcome` },
+    });
+    setStatus("idle");
+
+    if (error) {
+      setErrorMessage(
+        /rate limit|security purposes|too many/i.test(error.message)
+          ? describeAuthError(error.message, "Não foi possível reenviar o código.")
+          : "Não foi possível reenviar o código. Aguarde um pouco e tente novamente.",
+      );
+      return;
+    }
+
+    setResendIn(RESEND_SECONDS);
+    setInfoMessage("Enviamos outro código. Use o mais recente que chegou à sua caixa de entrada.");
+  };
+
+  const returnToDetails = () => {
+    setStep("details");
+    setVerificationCode("");
+    setErrorMessage(null);
+    setInfoMessage(null);
   };
 
   return (
@@ -88,15 +186,21 @@ function RegisterForm() {
       className="mx-auto w-full"
     >
       <span className="mb-3 block text-[10px] font-black uppercase tracking-[0.24em] text-violet-400">Nova conta Susanoo</span>
-      <h2 className="text-3xl font-black tracking-[-0.045em] text-white sm:text-4xl">Comece do seu jeito.</h2>
+      <h2 className="text-3xl font-black tracking-[-0.045em] text-white sm:text-4xl">
+        {step === "details" ? "Comece do seu jeito." : "Confirme seu e-mail."}
+      </h2>
       <p className="mb-5 mt-2 text-sm font-medium leading-relaxed text-white/45">
-        Crie apenas o acesso agora. Os dados do perfil serão pedidos quando realmente forem necessários.
+        {step === "details"
+          ? "Crie apenas o acesso agora. Os dados do perfil serão pedidos quando realmente forem necessários."
+          : "Digite o código de 6 dígitos que enviamos para " + email.trim() + "."}
       </p>
 
+      {step === "details" ? (
       <div className="mb-5 grid grid-cols-2 gap-2 rounded-2xl bg-white/[0.04] p-1.5 ring-1 ring-inset ring-white/10" aria-label="Tipo de conta">
         <button
           type="button"
           onClick={() => chooseRole("client")}
+          disabled={status !== "idle"}
           aria-pressed={role === "client"}
           className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-xs font-black transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${role === "client" ? "bg-violet-600 text-white shadow-lg shadow-violet-950/40" : "text-white/45 hover:bg-white/5 hover:text-white"}`}
         >
@@ -105,12 +209,14 @@ function RegisterForm() {
         <button
           type="button"
           onClick={() => chooseRole("developer")}
+          disabled={status !== "idle"}
           aria-pressed={role === "developer"}
           className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-xs font-black transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${role === "developer" ? "bg-violet-600 text-white shadow-lg shadow-violet-950/40" : "text-white/45 hover:bg-white/5 hover:text-white"}`}
         >
           <BriefcaseBusiness className="h-4 w-4" /> Sou dev
         </button>
       </div>
+      ) : null}
 
       <AnimatePresence>
         {errorMessage ? (
@@ -127,7 +233,9 @@ function RegisterForm() {
           </motion.div>
         ) : null}
       </AnimatePresence>
+      {infoMessage ? <div className="mb-4"><AuthAlert tone="info">{infoMessage}</AuthAlert></div> : null}
 
+      {step === "details" ? (
       <form onSubmit={handleRegister} className="flex flex-col gap-3.5">
         <div>
           <label htmlFor="register-name" className="mb-1.5 block text-xs font-bold text-white/65">
@@ -203,6 +311,36 @@ function RegisterForm() {
           {status === "loading" ? <><LoaderCircle className="h-4 w-4 animate-spin" /> Criando conta...</> : status === "success" ? <><CheckCircle2 className="h-5 w-5" /> Conta criada</> : `Criar conta de ${role === "developer" ? "desenvolvedor" : "cliente"}`}
         </motion.button>
       </form>
+      ) : (
+      <form onSubmit={confirmRegistration} className="flex flex-col gap-4">
+        <OtpInput
+          value={verificationCode}
+          onChange={setVerificationCode}
+          length={OTP_LENGTH}
+          disabled={status !== "idle"}
+          autoFocus
+        />
+        <div className="flex items-center justify-between text-xs text-white/40">
+          <button type="button" onClick={returnToDetails} disabled={status === "loading"} className="font-bold hover:text-white disabled:opacity-50">
+            Trocar e-mail
+          </button>
+          {resendIn > 0 ? (
+            <span className="tabular-nums">Reenviar em {resendIn}s</span>
+          ) : (
+            <button type="button" onClick={() => void resendConfirmationCode()} disabled={status !== "idle"} className="font-bold text-violet-400 hover:text-violet-300 hover:underline disabled:opacity-50">
+              Reenviar código
+            </button>
+          )}
+        </div>
+        <motion.button
+          type="submit"
+          disabled={status !== "idle" || verificationCode.length !== OTP_LENGTH}
+          className="mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 px-5 text-sm font-black text-white shadow-[0_14px_40px_rgba(124,58,237,0.28)] transition-colors hover:bg-violet-500 disabled:pointer-events-none disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+        >
+          {status === "loading" ? <><LoaderCircle className="h-4 w-4 animate-spin" /> Verificando...</> : status === "success" ? <><CheckCircle2 className="h-5 w-5" /> E-mail confirmado</> : "Confirmar e entrar"}
+        </motion.button>
+      </form>
+      )}
 
       <p className="mt-5 text-center text-sm text-white/40">
         Já tem uma conta? <Link href="/login" className="font-bold text-white hover:text-violet-300 hover:underline">Entrar</Link>
@@ -218,3 +356,4 @@ export default function RegisterPage() {
     </Suspense>
   );
 }
+

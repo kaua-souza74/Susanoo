@@ -1,146 +1,309 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, BriefcaseBusiness, CheckCircle2, Eye, EyeOff, LoaderCircle, Store } from "lucide-react";
+import type { User } from "@supabase/supabase-js";
+import { ArrowLeft, BriefcaseBusiness, Eye, EyeOff, KeyRound, Mail, Store } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { supabase } from "@/lib/supabase";
 import { isUserAdmin } from "@/lib/admin/access";
 import { getMarketplaceRoleDestination } from "@/lib/commerce/marketplace-route";
 import { normalizeProfileRole } from "@/lib/commerce/account-role";
+import {
+  AuthAlert,
+  AuthSubmitButton,
+  GitHubIcon,
+  GoogleIcon,
+  OtpInput,
+  authInputClass,
+  authLabelClass,
+  describeAuthError,
+  type SubmitState,
+} from "@/components/auth/auth-ui";
 
 type LoginRole = "client" | "developer";
+type LoginMethod = "password" | "code";
+type OAuthProvider = "google" | "github";
+
+const OTP_LENGTH = 6;
+const RESEND_SECONDS = 60;
 
 function LoginForm() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const role: LoginRole = searchParams.get("role") === "developer" ? "developer" : "client";
+
+  const [method, setMethod] = useState<LoginMethod>("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [status, setStatus] = useState<"idle" | "loading" | "success">("idle");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const router = useRouter();
+  const [code, setCode] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
+  const [status, setStatus] = useState<SubmitState>("idle");
+  const [oauthLoading, setOauthLoading] = useState<OAuthProvider | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(
+    searchParams.get("error") === "oauth" ? "Não foi possível concluir o login social. Tente novamente." : null,
+  );
+  const [infoMessage, setInfoMessage] = useState<string | null>(
+    searchParams.get("reset") === "ok" ? "Senha redefinida. Entre com a nova senha." : null,
+  );
 
-  const handleLogin = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setStatus("loading");
-    setErrorMessage(null);
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = window.setTimeout(() => setResendIn((value) => value - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendIn]);
 
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  const rememberProfileType = () => {
+    localStorage.setItem("susanoo_profile_type", role === "developer" ? "Desenvolvedor" : "Comércio");
+  };
 
-    if (error) {
-      setErrorMessage("Acesso negado. Verifique seu e-mail e sua senha.");
-      setStatus("idle");
-      return;
-    }
+  /** Regras pós-login compartilhadas por senha e código: valida o papel e decide o destino. */
+  const finishSignIn = async (user: User | null) => {
+    setStatus("success");
+    const { data: accountProfile } = user
+      ? await supabase.from("profiles").select("role, onboarding_completed").eq("id", user.id).maybeSingle()
+      : { data: null };
+    const savedRole = normalizeProfileRole(accountProfile?.role);
 
-      setStatus("success");
-      const user = data.user;
-      const { data: accountProfile } = user
-        ? await supabase.from("profiles").select("role, onboarding_completed").eq("id", user.id).maybeSingle()
-        : { data: null };
-      const savedRole = normalizeProfileRole(accountProfile?.role);
-      if (!isUserAdmin(user) && savedRole && savedRole !== role) {
+    if (!isUserAdmin(user) && savedRole && savedRole !== role) {
       await supabase.auth.signOut();
       setErrorMessage(
         role === "developer"
           ? "Esta conta é de cliente. Entre pela opção “Quero contratar”."
-          : "Esta conta é de desenvolvedor. Entre pela opção “Sou dev”.",
+          : "Esta conta é de desenvolvedor. Entre pela opção “Entrar como desenvolvedor”.",
       );
       setStatus("idle");
       return;
-      }
+    }
 
-      const resolvedRole = savedRole ?? "client";
-      localStorage.setItem("susanoo_profile_type", resolvedRole === "developer" ? "Desenvolvedor" : "Comércio");
-      window.dispatchEvent(new Event("profileTypeChanged"));
-      const hasFinishedWelcome = user
-        ? accountProfile?.onboarding_completed === true || user.user_metadata?.onboarding_completed === true || localStorage.getItem(`susanoo:${user.id}:welcome-completed`) === "true"
-        : false;
-      const destination = !hasFinishedWelcome
-        ? "/welcome"
-        : getMarketplaceRoleDestination(isUserAdmin(user) ? "admin" : resolvedRole);
-    window.setTimeout(() => router.replace(destination), 650);
+    const resolvedRole = savedRole ?? "client";
+    localStorage.setItem("susanoo_profile_type", resolvedRole === "developer" ? "Desenvolvedor" : "Comércio");
+    window.dispatchEvent(new Event("profileTypeChanged"));
+    const hasFinishedWelcome = user
+      ? accountProfile?.onboarding_completed === true ||
+        user.user_metadata?.onboarding_completed === true ||
+        localStorage.getItem(`susanoo:${user.id}:welcome-completed`) === "true"
+      : false;
+    const destination = !hasFinishedWelcome
+      ? "/welcome"
+      : getMarketplaceRoleDestination(isUserAdmin(user) ? "admin" : resolvedRole);
+    window.setTimeout(() => router.replace(destination), 550);
   };
 
+  const resetFeedback = () => {
+    setErrorMessage(null);
+    setInfoMessage(null);
+  };
+
+  const handlePasswordLogin = async (event: React.FormEvent) => {
+    event.preventDefault();
+    resetFeedback();
+    setStatus("loading");
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) {
+      setErrorMessage(describeAuthError(error.message, "E-mail ou senha incorretos."));
+      setStatus("idle");
+      return;
+    }
+    await finishSignIn(data.user);
+  };
+
+  const sendCode = async () => {
+    resetFeedback();
+    setStatus("loading");
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      // Só entra quem já tem conta; cadastro continua pela tela de registro.
+      options: { shouldCreateUser: false },
+    });
+    setStatus("idle");
+    if (error) {
+      setErrorMessage(describeAuthError(error.message, "Não foi possível enviar o código. Tente novamente."));
+      return;
+    }
+    setCode("");
+    setCodeSent(true);
+    setResendIn(RESEND_SECONDS);
+    setInfoMessage(`Enviamos um código de ${OTP_LENGTH} dígitos para ${email.trim()}.`);
+  };
+
+  const handleCodeSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!codeSent) {
+      await sendCode();
+      return;
+    }
+    resetFeedback();
+    setStatus("loading");
+    const { data, error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code, type: "email" });
+    if (error) {
+      setErrorMessage(describeAuthError(error.message, "Código inválido ou expirado. Peça um novo código."));
+      setStatus("idle");
+      return;
+    }
+    await finishSignIn(data.user);
+  };
+
+  const handleOAuth = async (provider: OAuthProvider) => {
+    resetFeedback();
+    setOauthLoading(provider);
+    rememberProfileType();
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: `${window.location.origin}/welcome` },
+    });
+    if (error) {
+      setOauthLoading(null);
+      setErrorMessage(`Não foi possível conectar com ${provider === "google" ? "o Google" : "o GitHub"}. Tente novamente.`);
+    }
+  };
+
+  const switchMethod = (next: LoginMethod) => {
+    if (next === method) return;
+    setMethod(next);
+    setCodeSent(false);
+    setCode("");
+    resetFeedback();
+  };
+
+  const busy = status !== "idle" || oauthLoading !== null;
+
   return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: "easeOut" }} className="mx-auto w-full">
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }} className="mx-auto w-full">
       <span className="mb-3 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.24em] text-violet-400">
         {role === "developer" ? <BriefcaseBusiness className="h-3.5 w-3.5" /> : <Store className="h-3.5 w-3.5" />}
         {role === "developer" ? "Acesso do desenvolvedor" : "Acesso do cliente"}
       </span>
-      <h2 className="text-3xl font-black tracking-[-0.045em] text-white sm:text-4xl xl:text-[2.65rem]">
+      <h2 className="text-3xl font-black tracking-[-0.045em] text-white sm:text-4xl">
         {role === "developer" ? "Volte a criar." : "Bem-vindo de volta."}
       </h2>
-      <p className="mb-6 mt-2 text-sm font-medium leading-relaxed text-white/45">
+      <p className="mt-2 text-sm font-medium leading-relaxed text-white/45">
         {role === "developer" ? "Entre para publicar projetos e acompanhar clientes." : "Entre para descobrir sites e acompanhar suas entregas."}
       </p>
 
-      {errorMessage ? (
-        <div role="alert" aria-live="polite" className="mb-4 flex items-start gap-3 rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-300 ring-1 ring-red-500/20">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{errorMessage}</span>
-        </div>
-      ) : null}
-
-      <form onSubmit={handleLogin} className="flex flex-col gap-4">
-        <div>
-          <label htmlFor="login-email" className="mb-2 block text-xs font-bold text-white/65">E-mail</label>
-          <input id="login-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className="h-12 w-full rounded-2xl bg-white/[0.055] px-4 text-sm font-medium text-white ring-1 ring-inset ring-white/10 outline-none transition-all placeholder:text-white/25 hover:ring-white/20 focus:ring-2 focus:ring-violet-500" placeholder="voce@empresa.com.br" required />
-        </div>
-
-        <div>
-          <div className="mb-2 flex items-center justify-between gap-4">
-            <label htmlFor="login-password" className="text-xs font-bold text-white/65">Senha</label>
-            <Link href="/forgot-password" className="text-xs font-bold text-violet-400 hover:text-violet-300 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500">Esqueceu sua senha?</Link>
-          </div>
-          <div className="relative">
-            <input id="login-password" type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} className="h-12 w-full rounded-2xl bg-white/[0.055] px-4 pr-14 text-sm font-medium text-white ring-1 ring-inset ring-white/10 outline-none transition-all placeholder:text-white/25 hover:ring-white/20 focus:ring-2 focus:ring-violet-500" placeholder="Digite sua senha" required />
-            <button type="button" onClick={() => setShowPassword((current) => !current)} aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"} className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-xl text-white/35 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500">
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
-          </div>
-        </div>
-
-        <motion.button
-          type="submit"
-          disabled={status !== "idle"}
-          aria-busy={status === "loading"}
-          className={`mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-2xl px-5 text-sm font-black text-white transition-colors duration-300 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 ${status === "success" ? "bg-emerald-500 shadow-[0_14px_40px_rgba(16,185,129,0.24)] focus-visible:ring-emerald-400" : "bg-violet-600 shadow-[0_14px_40px_rgba(124,58,237,0.28)] hover:bg-violet-500 focus-visible:ring-violet-400"}`}
-        >
-          <AnimatePresence mode="wait" initial={false}>
-            {status === "loading" ? (
-              <motion.span key="loading" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.16 }} className="inline-flex items-center gap-2">
-                <LoaderCircle className="h-4 w-4 animate-spin" /> Entrando...
-              </motion.span>
-            ) : status === "success" ? (
-              <motion.span key="success" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.16 }} className="inline-flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4" /> Acesso confirmado
-              </motion.span>
-            ) : (
-              <motion.span key="idle" initial={false} animate={{ opacity: 1, y: 0 }} className="inline-flex items-center gap-2">
-                Entrar
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </motion.button>
-      </form>
-
-      <div className="my-5 flex items-center gap-4" aria-hidden="true"><span className="h-px flex-1 bg-white/10" /><span className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/30">ou continue com</span><span className="h-px flex-1 bg-white/10" /></div>
-
-      <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
-        <button type="button" onClick={() => { localStorage.setItem("susanoo_profile_type", role === "developer" ? "Desenvolvedor" : "Comércio"); void supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${window.location.origin}/welcome` } }); }} className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-white/[0.035] text-xs font-bold text-white/75 ring-1 ring-inset ring-white/10 hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"><span className="font-black text-[#4285F4]">G</span> Google</button>
-        <button type="button" onClick={() => { localStorage.setItem("susanoo_profile_type", role === "developer" ? "Desenvolvedor" : "Comércio"); void supabase.auth.signInWithOAuth({ provider: "github", options: { redirectTo: `${window.location.origin}/welcome` } }); }} className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-white/[0.035] text-xs font-bold text-white/75 ring-1 ring-inset ring-white/10 hover:bg-white/[0.07] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"><svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-current"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58v-2.04c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.74.08-.73.08-.73 1.21.08 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1.01-.32 3.3 1.23A11.5 11.5 0 0 1 12 6.8c1.02.01 2.04.14 3 .4 2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18.76.84 1.23 1.91 1.23 3.22 0 4.61-2.81 5.63-5.48 5.93.42.36.81 1.1.81 2.22v3.29c0 .32.21.69.83.57A12 12 0 0 0 12 0Z" /></svg> GitHub</button>
+      {/* Login social primeiro: é o caminho mais rápido para a maioria. */}
+      <div className="mt-7 grid grid-cols-2 gap-3">
+        {(["google", "github"] as const).map((provider) => (
+          <button
+            key={provider}
+            type="button"
+            disabled={busy}
+            onClick={() => void handleOAuth(provider)}
+            className="flex h-12 items-center justify-center gap-2.5 rounded-2xl bg-white/[0.035] text-sm font-bold text-white/80 ring-1 ring-inset ring-white/10 transition-[background-color,transform] hover:bg-white/[0.07] hover:text-white active:scale-[0.985] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+          >
+            {oauthLoading === provider ? (
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-white" aria-hidden="true" />
+            ) : provider === "google" ? <GoogleIcon /> : <GitHubIcon />}
+            {provider === "google" ? "Google" : "GitHub"}
+          </button>
+        ))}
       </div>
 
-      <div className="mt-5 space-y-2 text-center text-sm text-white/40">
+      <div className="my-6 flex items-center gap-4" aria-hidden="true">
+        <span className="h-px flex-1 bg-white/10" />
+        <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/30">ou com e-mail</span>
+        <span className="h-px flex-1 bg-white/10" />
+      </div>
+
+      <div role="tablist" aria-label="Forma de acesso" className="mb-5 grid grid-cols-2 rounded-2xl bg-white/[0.035] p-1 ring-1 ring-inset ring-white/10">
+        {([
+          { id: "password", label: "Senha", Icon: KeyRound },
+          { id: "code", label: "Código por e-mail", Icon: Mail },
+        ] as const).map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={method === id}
+            onClick={() => switchMethod(id)}
+            className={`relative flex h-9 items-center justify-center gap-2 rounded-xl text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${method === id ? "text-white" : "text-white/45 hover:text-white/75"}`}
+          >
+            {method === id ? (
+              <motion.span layoutId="login-method-pill" className="absolute inset-0 rounded-xl bg-white/[0.09] ring-1 ring-inset ring-white/10" transition={{ type: "spring", duration: 0.35, bounce: 0.15 }} />
+            ) : null}
+            <Icon className="relative h-3.5 w-3.5" />
+            <span className="relative">{label}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="mb-4 space-y-3 empty:hidden">
+        {errorMessage ? <AuthAlert tone="error">{errorMessage}</AuthAlert> : null}
+        {infoMessage ? <AuthAlert tone="info">{infoMessage}</AuthAlert> : null}
+      </div>
+
+      <AnimatePresence mode="wait" initial={false}>
+        {method === "password" ? (
+          <motion.form key="password" onSubmit={handlePasswordLogin} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }} transition={{ duration: 0.18 }} className="flex flex-col gap-4">
+            <div>
+              <label htmlFor="login-email" className={authLabelClass}>E-mail</label>
+              <input id="login-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className={authInputClass} placeholder="voce@empresa.com.br" required />
+            </div>
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-4">
+                <label htmlFor="login-password" className="text-xs font-bold text-white/65">Senha</label>
+                <Link href={`/forgot-password${email ? `?email=${encodeURIComponent(email.trim())}` : ""}`} className="rounded text-xs font-bold text-violet-400 hover:text-violet-300 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500">Esqueceu a senha?</Link>
+              </div>
+              <div className="relative">
+                <input id="login-password" type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} className={`${authInputClass} pr-14`} placeholder="Digite sua senha" required />
+                <button type="button" onClick={() => setShowPassword((current) => !current)} aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"} className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl text-white/35 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500">
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+            <div className="mt-1">
+              <AuthSubmitButton state={status} disabled={oauthLoading !== null} idleLabel="Entrar" loadingLabel="Entrando..." successLabel="Acesso confirmado" />
+            </div>
+          </motion.form>
+        ) : (
+          <motion.form key="code" onSubmit={handleCodeSubmit} initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8 }} transition={{ duration: 0.18 }} className="flex flex-col gap-4">
+            {!codeSent ? (
+              <div>
+                <label htmlFor="login-code-email" className={authLabelClass}>E-mail</label>
+                <input id="login-code-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className={authInputClass} placeholder="voce@empresa.com.br" required />
+                <p className="mt-2 text-xs text-white/35">Enviaremos um código de uso único. Sem senha.</p>
+              </div>
+            ) : (
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-4">
+                  <span className="text-xs font-bold text-white/65">Código de verificação</span>
+                  <button type="button" onClick={() => { setCodeSent(false); setCode(""); resetFeedback(); }} className="inline-flex items-center gap-1 rounded text-xs font-bold text-white/45 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500">
+                    <ArrowLeft className="h-3 w-3" /> Trocar e-mail
+                  </button>
+                </div>
+                <OtpInput value={code} onChange={setCode} length={OTP_LENGTH} disabled={status !== "idle"} autoFocus />
+                <p className="mt-3 text-xs text-white/40">
+                  Não recebeu?{" "}
+                  {resendIn > 0 ? (
+                    <span className="tabular-nums">Reenviar em {resendIn}s</span>
+                  ) : (
+                    <button type="button" onClick={() => void sendCode()} className="font-bold text-violet-400 hover:text-violet-300 hover:underline">Reenviar código</button>
+                  )}
+                </p>
+              </div>
+            )}
+            <div className="mt-1">
+              <AuthSubmitButton
+                state={status}
+                disabled={oauthLoading !== null || (codeSent && code.length < OTP_LENGTH)}
+                idleLabel={codeSent ? "Confirmar e entrar" : "Enviar código"}
+                loadingLabel={codeSent ? "Verificando..." : "Enviando..."}
+                successLabel="Acesso confirmado"
+              />
+            </div>
+          </motion.form>
+        )}
+      </AnimatePresence>
+
+      <div className="mt-7 space-y-2 text-center text-sm text-white/40">
         <p>Ainda não tem uma conta? <Link href={`/register?role=${role}`} className="font-bold text-white hover:text-violet-300 hover:underline">Criar conta</Link></p>
         <Link href={`/login?role=${role === "developer" ? "client" : "developer"}`} className="inline-flex font-bold text-violet-400 hover:text-violet-300 hover:underline">
           {role === "developer" ? "Quero contratar" : "Entrar como desenvolvedor"}
         </Link>
       </div>
-
     </motion.div>
   );
 }
@@ -152,3 +315,4 @@ export default function LoginPage() {
     </Suspense>
   );
 }
+
