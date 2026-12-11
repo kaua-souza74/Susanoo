@@ -1,4 +1,5 @@
 "use client";
+import { SelectMenu } from "@/components/ui/select-menu";
 
 import { use, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import Link from "next/link";
@@ -363,9 +364,7 @@ export default function CustomizeStudio({ params }: { params: Promise<{ id: stri
         </div>
         <div className="ml-auto flex items-center gap-2">
           {captures.length > 1 && (
-            <select value={captureId ?? ""} onChange={e => { setCaptureId(e.target.value); setNatural(null); const c = captures.find(x => x.id === e.target.value); if (c && !imageUrls[c.id]) void signCapture(c); }} className="h-9 rounded-lg border border-surface-border bg-surface px-2 text-[13px] text-foreground" aria-label="Página">
-              {captures.map((c, i) => <option key={c.id} value={c.id}>{captureLabel(c, i)} · {new Date(c.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}</option>)}
-            </select>
+            <SelectMenu ariaLabel="Página" className="min-w-48" triggerClassName="h-9 rounded-lg px-2.5 text-[13px]" value={captureId ?? ""} onChange={v => { setCaptureId(v); setNatural(null); const c = captures.find(x => x.id === v); if (c && !imageUrls[c.id]) void signCapture(c); }} options={captures.map((c, i) => ({ value: c.id, label: captureLabel(c, i), hint: new Date(c.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }) }))} />
           )}
           {capture && !capture.page_url.startsWith("print:") && <a href={capture.page_url} target="_blank" rel="noopener noreferrer" className="hidden h-9 items-center gap-1.5 rounded-lg border border-surface-border bg-surface px-3 text-[13px] text-foreground/75 transition-colors hover:text-foreground sm:inline-flex">Abrir site <ExternalLink className="h-3.5 w-3.5" /></a>}
           <Link href="/chat" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-surface-border bg-surface px-3 text-[13px] text-foreground/75 transition-colors hover:text-foreground"><MessageCircle className="h-3.5 w-3.5" /> Chat</Link>

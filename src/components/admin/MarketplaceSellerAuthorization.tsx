@@ -1,7 +1,9 @@
 "use client";
+import { SelectMenu } from "@/components/ui/select-menu";
 
 import { useEffect, useState } from "react";
 import { MarketplaceSellerRequests } from "./MarketplaceSellerRequests";
+import { MarketplaceModerationReviews } from "./MarketplaceModerationReviews";
 
 type Developer = { id: string; name: string | null; role: string };
 
@@ -43,15 +45,12 @@ export function MarketplaceSellerAuthorization() {
     } finally { setBusy(false); }
   }
 
-  return <><MarketplaceSellerRequests /><section aria-labelledby="seller-access-title" className="mb-8 rounded-2xl border border-surface-border bg-surface p-5">
+  return <><MarketplaceModerationReviews /><MarketplaceSellerRequests /><section aria-labelledby="seller-access-title" className="mb-8 rounded-2xl border border-surface-border bg-surface p-5">
     <h2 id="seller-access-title" className="font-bold">Autorização de vendedores</h2>
     <p className="mt-2 text-sm text-foreground/60">O perfil de desenvolvedor permite usar o workspace. O envio de produtos exige uma concessão administrativa individual, e cada produto continua sujeito à moderação.</p>
     <label htmlFor="seller-developer" className="mt-4 block text-sm font-semibold">Desenvolvedor</label>
     <div className="mt-2 flex flex-wrap gap-3">
-      <select id="seller-developer" value={selected} disabled={busy} onChange={event => { setSelected(event.target.value); setAuthorized(null); setError(null); }} className="min-w-0 flex-1 rounded-xl border border-surface-border bg-background p-3 text-sm">
-        <option value="">Selecione um desenvolvedor</option>
-        {developers.map(developer => <option key={developer.id} value={developer.id}>{developer.name || developer.id}</option>)}
-      </select>
+      <SelectMenu id="seller-developer" className="min-w-0 flex-1" triggerClassName="rounded-xl p-3 text-sm" disabled={busy} value={selected} placeholder="Selecione um desenvolvedor" onChange={v => { setSelected(v); setAuthorized(null); setError(null); }} options={developers.map(developer => ({ value: developer.id, label: developer.name || developer.id }))} />
       <button type="button" disabled={!selected || busy} onClick={() => void inspectOrChange("GET")} className="rounded-xl border border-surface-border px-4 text-sm font-bold disabled:opacity-50">Consultar autorização</button>
       {authorized !== null && <button type="button" disabled={busy} onClick={() => void inspectOrChange(authorized ? "DELETE" : "POST")} className="rounded-xl bg-accent px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{authorized ? "Revogar autorização" : "Autorizar submissões"}</button>}
     </div>

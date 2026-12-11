@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect, react-hooks/immutability */
 "use client";
+import { SelectMenu } from "@/components/ui/select-menu";
 import { ProgressiveImage } from "@/components/ui/progressive-image";
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
@@ -405,16 +406,17 @@ export default function AdminDeploy() {
                                         <span className="text-xs font-medium text-foreground/70">No ar</span>
                                     </div>
                                 ) : (
-                                    <label className="inline-flex items-center gap-2 text-xs text-foreground/60">
+                                    <div className="inline-flex items-center gap-2 text-xs text-foreground/60">
                                         Etapa
-                                        <select
-                                            value={projectStage(proj, proj.task_progress?.hasTasks, proj.task_progress?.progressPercent)}
-                                            onChange={(e) => updateProjectField(proj.id, 'status', PROJECT_STAGES[Number(e.target.value)].key)}
-                                            className="rounded-lg border border-surface-border bg-background px-2 py-1 text-xs text-foreground focus:border-accent focus:outline-none"
-                                        >
-                                            {PROJECT_STAGES.slice(0, LIVE_STAGE).map((st, i) => <option key={st.key} value={i}>{st.label}</option>)}
-                                        </select>
-                                    </label>
+                                        <SelectMenu
+                                            ariaLabel="Etapa do projeto"
+                                            className="min-w-40"
+                                            triggerClassName="h-8 rounded-lg px-2.5 text-xs"
+                                            value={String(projectStage(proj, proj.task_progress?.hasTasks, proj.task_progress?.progressPercent))}
+                                            onChange={(v) => updateProjectField(proj.id, 'status', PROJECT_STAGES[Number(v)].key)}
+                                            options={PROJECT_STAGES.slice(0, LIVE_STAGE).map((st, i) => ({ value: String(i), label: st.label }))}
+                                        />
+                                    </div>
                                 )}
                             </div>
                             <button onClick={() => setConfigProjectId(proj.id)} className="p-4 bg-white/5 hover:bg-white/10 rounded-2xl transition-all">

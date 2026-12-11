@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { ProgressiveImage } from "@/components/ui/progressive-image";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { MarketplaceCatalogSkeleton, MarketplacePageSkeleton } from "@/components/marketplace/MarketplaceLoadingSkeleton";
@@ -92,6 +93,7 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
    const [catalogError, setCatalogError] = useState<string | null>(null);
    const [catalogRetry, setCatalogRetry] = useState(0);
    const [toastMsg, setToastMsg] = useState<string | null>(null);
+   const [toastShowLikesLink, setToastShowLikesLink] = useState(false);
    const [activeProduct, setActiveProduct] = useState<any | null>(null);
    const [activeTab, setActiveTab] = useState<"detalhes" | "especificacoes" | "comentarios">("detalhes");
    const [likedProjectIds, setLikedProjectIds] = useState<string[]>([]);
@@ -447,9 +449,11 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
            ? stored.filter((p: any) => favoriteIdentity(p) !== identity)
            : [...stored.filter((p: any) => favoriteIdentity(p) !== identity), { id: project.id, name: project.name, cover_url: project.cover_url, deploy_url: project.deploy_url, catalog_source: project.catalog_source }];
          try { localStorage.setItem(likeKey, JSON.stringify(nextStored)); } catch { /* Database state remains authoritative. */ }
+         setToastShowLikesLink(!exists);
          setToastMsg(exists ? `"${project.name}" removido dos favoritos.` : `"${project.name}" adicionado aos favoritos!`);
       } catch (err) {
         if (!(err && typeof err === "object" && "code" in err && err.code === "SUSANOO_DEV_READ_ONLY")) console.error("Erro ao favoritar:", err);
+         setToastShowLikesLink(false);
          setToastMsg(err instanceof Error ? err.message : "Erro ao atualizar favorito.");
       }
 
@@ -581,7 +585,7 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
                <DashboardHeaderActions />
            </div>
 
-           <div className="marketplace-scroll-region custom-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+           <div className="marketplace-scroll-region custom-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-scroll [scrollbar-gutter:stable]">
              <div className="mx-auto w-full max-w-[1600px] shrink-0 px-4 pt-6 sm:px-6 sm:pt-8">
                 <section className="marketplace-top-banner mb-5" aria-labelledby="marketplace-banner-title">
                   <div className="marketplace-banner-copy">
@@ -742,7 +746,7 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
                   </div>
                 ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-7 md:gap-8">
-                    <AnimatePresence mode="popLayout">
+                    <AnimatePresence initial={false}>
                     {<motion.button
                       key="custom-site-request"
                       type="button"
@@ -845,11 +849,12 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
                                    </span>
                                  ))}
                              </div>}
+                             <div className="min-h-3 flex-1" aria-hidden="true" />
                              {isOwnListing(proj) ? (
                              <button
                                type="button"
                                onClick={(event) => { event.stopPropagation(); openProduct(proj); }}
-                               className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-surface-border bg-surface px-3 py-2.5 text-xs font-bold text-foreground/80 transition-colors hover:text-foreground"
+                               className="flex w-full items-center justify-center gap-2 rounded-xl border border-surface-border bg-surface px-3 py-2.5 text-xs font-bold text-foreground/80 transition-colors hover:text-foreground"
                              >
                                <Eye className="h-4 w-4" /> Seu anúncio
                              </button>
@@ -862,7 +867,7 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
                                  if (bought) router.push("/projects");
                                  else void handleAddToCart(proj, event);
                                }}
-                               className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
+                               className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
                                  bought
                                    ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/15"
                                    : isInCart(proj)
@@ -1177,7 +1182,14 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
                         <div className="w-8 h-8 bg-red-500/10 text-red-500 rounded-full flex items-center justify-center shrink-0 animate-pulse">
                             <Heart className="w-4 h-4 fill-red-500 text-red-500" />
                         </div>
-                        <p className="text-sm font-bold text-foreground">{toastMsg}</p>
+                        <div className="min-w-0">
+                            <p className="text-sm font-bold text-foreground">{toastMsg}</p>
+                            {toastShowLikesLink && (
+                                <Link href="/profile?tab=curtidos" onClick={() => setToastMsg(null)} className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-accent hover:underline">
+                                    Ver curtidos <ArrowRight className="h-3 w-3" />
+                                </Link>
+                            )}
+                        </div>
                     </motion.div>
                 )}
             </AnimatePresence>

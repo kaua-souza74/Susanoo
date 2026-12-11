@@ -1,4 +1,5 @@
 "use client";
+import { SelectMenu } from "@/components/ui/select-menu";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AlertCircle, CheckCircle2, Loader2, Save } from "lucide-react";
@@ -93,11 +94,11 @@ export function AddSiteForm({ onSuccess }: { isAdmin?: boolean; onSuccess?: () =
         <form onSubmit={handleSubmit} className="space-y-5">
           <label className="block space-y-2"><span className="text-xs font-bold text-foreground/65">Nome do projeto *</span><input required maxLength={255} value={name} onChange={(event) => setName(event.target.value)} className="w-full rounded-xl border border-surface-border bg-background px-4 py-3 text-sm outline-none focus:border-accent" placeholder="Ex.: Loja virtual da Empresa" /></label>
           <div className="grid gap-5 md:grid-cols-2">
-            <label className="block space-y-2"><span className="text-xs font-bold text-foreground/65">Cliente responsável *</span><select required value={clientId} onChange={(event) => setClientId(event.target.value)} className="w-full rounded-xl border border-surface-border bg-background px-4 py-3 text-sm outline-none focus:border-accent"><option value="">Selecione um cliente</option>{clients.map((profile) => <option key={profile.id} value={profile.id}>{profile.name || profile.email || profile.id}</option>)}</select></label>
-            <label className="block space-y-2"><span className="text-xs font-bold text-foreground/65">Desenvolvedor atribuído</span><select value={developerId} onChange={(event) => setDeveloperId(event.target.value)} className="w-full rounded-xl border border-surface-border bg-background px-4 py-3 text-sm outline-none focus:border-accent"><option value="">Ainda não atribuído</option>{developers.map((profile) => <option key={profile.id} value={profile.id}>{profile.name || profile.email || profile.id}</option>)}</select></label>
+            <label className="block space-y-2"><span className="text-xs font-bold text-foreground/65">Cliente responsável *</span><SelectMenu required value={clientId} onChange={setClientId} triggerClassName="rounded-xl px-4 py-3 text-sm" placeholder="Selecione um cliente" options={clients.map((profile) => ({ value: profile.id, label: profile.name || profile.email || profile.id }))} /></label>
+            <label className="block space-y-2"><span className="text-xs font-bold text-foreground/65">Desenvolvedor atribuído</span><SelectMenu value={developerId} onChange={setDeveloperId} triggerClassName="rounded-xl px-4 py-3 text-sm" options={[{ value: "", label: "Ainda não atribuído" }, ...developers.map((profile) => ({ value: profile.id, label: profile.name || profile.email || profile.id }))]} /></label>
           </div>
           <div className="grid gap-5 md:grid-cols-2">
-            <label className="block space-y-2"><span className="text-xs font-bold text-foreground/65">Tipo</span><select value={productType} onChange={(event) => setProductType(event.target.value)} className="w-full rounded-xl border border-surface-border bg-background px-4 py-3 text-sm outline-none focus:border-accent"><option value="ready_made">Site / projeto</option><option value="template">Template</option></select></label>
+            <label className="block space-y-2"><span className="text-xs font-bold text-foreground/65">Tipo</span><SelectMenu value={productType} onChange={setProductType} triggerClassName="rounded-xl px-4 py-3 text-sm" options={[{ value: "ready_made", label: "Site / projeto" }, { value: "template", label: "Template" }]} /></label>
             <label className="block space-y-2"><span className="text-xs font-bold text-foreground/65">URL de deploy ou domínio</span><input maxLength={255} value={deployUrl} onChange={(event) => setDeployUrl(event.target.value)} className="w-full rounded-xl border border-surface-border bg-background px-4 py-3 text-sm outline-none focus:border-accent" placeholder="https://..." /></label>
           </div>
           {!clients.length && <p role="alert" className="text-sm text-amber-600">Nenhum perfil cliente disponível para atribuição. A criação fica bloqueada até haver um cliente válido.</p>}

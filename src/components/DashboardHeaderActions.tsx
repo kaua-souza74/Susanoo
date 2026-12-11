@@ -20,7 +20,7 @@ type DashboardNotification = {
   user_id: string | null;
 };
 
-export function DashboardHeaderActions({ showCart = false }: { showCart?: boolean }) {
+export function DashboardHeaderActions({ showCart = true }: { showCart?: boolean }) {
   const { items, setIsCartOpen } = useCart();
   const [notifications, setNotifications] = useState<DashboardNotification[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -177,12 +177,11 @@ export function DashboardHeaderActions({ showCart = false }: { showCart?: boolea
           type="button"
           onClick={() => setIsCartOpen(true)}
           aria-label={`Abrir carrinho com ${items.length} ${items.length === 1 ? "item" : "itens"}`}
-          className="relative flex h-10 items-center justify-center gap-2 rounded-xl bg-accent px-3.5 text-white shadow-lg shadow-accent/20 transition-all hover:-translate-y-0.5 hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="relative flex h-10 w-10 items-center justify-center rounded-xl text-foreground/70 transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <ShoppingCart className="h-[18px] w-[18px]" />
-          <span className="hidden text-xs font-black sm:inline">Carrinho</span>
           {items.length > 0 ? (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[10px] font-black text-accent">
+            <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-surface">
               {items.length > 99 ? "99+" : items.length}
             </span>
           ) : null}

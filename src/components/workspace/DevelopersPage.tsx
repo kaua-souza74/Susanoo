@@ -1,4 +1,5 @@
 "use client";
+import { SelectMenu } from "@/components/ui/select-menu";
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -117,10 +118,7 @@ export default function DevelopersPage() {
             </div>
             <label className="flex items-center gap-2 text-[13px] text-foreground/60">
               Ordenar
-              <select value={sort} onChange={e => setSort(e.target.value as typeof sort)} className="h-8 rounded-lg bg-foreground/[0.05] px-2 text-[13px] text-foreground outline-none">
-                <option value="relevance">Perfis mais completos</option>
-                <option value="rating">Melhor avaliados</option>
-              </select>
+              <SelectMenu ariaLabel="Ordenar" className="min-w-48" triggerClassName="h-8 rounded-lg px-2.5 text-[13px]" value={sort} onChange={v => setSort(v as typeof sort)} options={[{ value: "relevance", label: "Perfis mais completos" }, { value: "rating", label: "Melhor avaliados" }]} />
             </label>
           </div>
         )}

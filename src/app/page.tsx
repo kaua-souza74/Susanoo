@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Logo } from "@/components/logo";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useScroll, useTransform } from "framer-motion";
 import { ShaderAnimation } from "@/components/ui/shader-animation";
@@ -331,6 +332,11 @@ export default function Home() {
             <div className="text-foreground/20 text-[10px] font-black uppercase tracking-[0.6em]">
               © {new Date().getFullYear()} Susanoo Operações Digitais.
             </div>
+            <nav aria-label="Documentos legais" className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs font-bold text-foreground/50">
+              <Link href="/privacidade" className="hover:text-accent">Privacidade</Link>
+              <Link href="/termos" className="hover:text-accent">Termos de serviço</Link>
+              <Link href="/acordo-desenvolvedor" className="hover:text-accent">Acordo de desenvolvedor</Link>
+            </nav>
           </div>
         </div>
       </footer>

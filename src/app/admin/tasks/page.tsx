@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect, react-hooks/immutability */
 "use client";
+import { SelectMenu } from "@/components/ui/select-menu";
 import { useState, useEffect , useRef } from "react";
 import { Plus, MoreHorizontal, LayoutList, ChevronDown, Check, X, Trash2, Search } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -325,16 +326,11 @@ export default function AdminTrello() {
                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                <div>
                                    <label className="block text-xs font-semibold text-foreground/50 mb-3">Projeto Associado</label>
-                                   <select value={newTask.project_id} onChange={e => setNewTask({...newTask, project_id: e.target.value})} className="w-full bg-surface border border-surface-border p-3 text-foreground rounded-2xl outline-none focus:border-accent appearance-none cursor-pointer">
-                                       <option value="all">Geral HQ (Sem Projeto)</option>
-                                       {projects.map(p => <option key={p.id} value={p.id}>{getProjectDisplayName(p)}</option>)}
-                                   </select>
+                                   <SelectMenu value={newTask.project_id} onChange={v => setNewTask({...newTask, project_id: v})} triggerClassName="rounded-2xl p-3 text-sm" options={[{ value: "all", label: "Geral HQ (Sem Projeto)" }, ...projects.map(p => ({ value: p.id, label: getProjectDisplayName(p) }))]} />
                                </div>
                                <div>
                                    <label className="block text-xs font-semibold text-foreground/50 mb-3">Executivo Agente</label>
-                                   <select value={newTask.assignee} onChange={e => setNewTask({...newTask, assignee: e.target.value})} className="w-full bg-surface border border-surface-border p-3 text-foreground rounded-2xl outline-none focus:border-accent appearance-none cursor-pointer">
-                                       {team.map(m => <option key={m.name} value={m.name}>{m.name}</option>)}
-                                   </select>
+                                   <SelectMenu value={newTask.assignee} onChange={v => setNewTask({...newTask, assignee: v})} triggerClassName="rounded-2xl p-3 text-sm" options={team.map(m => ({ value: m.name, label: m.name }))} />
                                </div>
                            </div>
 

@@ -177,7 +177,6 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
   return (
     <MotionConfig>
     <main className="custom-scrollbar w-full flex-1 overflow-y-auto bg-background px-4 pb-24 pt-8 text-foreground sm:px-8 md:pt-10">
-      <div aria-hidden="true" className="pointer-events-none fixed left-1/2 top-0 h-[420px] w-[900px] -translate-x-1/2 bg-[radial-gradient(ellipse_at_top,color-mix(in_srgb,var(--accent)_22%,transparent),transparent_65%)]" />
       <div className="relative mx-auto w-full max-w-6xl">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Link href="/marketplace" className="-ml-2 inline-flex h-9 items-center gap-2 rounded-lg px-2 text-[13px] text-foreground/70 transition-colors hover:bg-foreground/5 hover:text-foreground">
@@ -254,11 +253,11 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
                         const active = method === m.key;
                         const Icon = m.icon;
                         return (
-                          <button key={m.key} type="button" role="radio" aria-checked={active} onClick={() => { if (!pixOrder) setMethod(m.key); }} disabled={Boolean(pixOrder) && m.key !== method} className={`relative flex flex-col items-start rounded-2xl border p-4 text-left transition-[border-color,background-color,box-shadow] ${active ? "border-accent/60 bg-accent/[0.08] shadow-[0_0_0_4px_color-mix(in_srgb,var(--accent)_12%,transparent)]" : "border-surface-border bg-surface hover:border-foreground/25"}`}>
+                          <button key={m.key} type="button" role="radio" aria-checked={active} onClick={() => { if (!pixOrder) setMethod(m.key); }} disabled={Boolean(pixOrder) && m.key !== method} className={`relative flex flex-col items-start rounded-2xl border p-4 text-left transition-[border-color,background-color,box-shadow,opacity] disabled:cursor-not-allowed disabled:opacity-40 ${active ? "cursor-default border-foreground/50 bg-foreground/[0.05] shadow-[0_0_0_4px_rgba(255,255,255,0.04)]" : "cursor-pointer border-surface-border bg-surface enabled:hover:border-foreground/25"}`}>
                             <span className="flex w-full items-center justify-between">
-                              <Icon className={`h-5 w-5 ${active ? "text-accent" : "text-foreground/65"}`} />
-                              <span className={`flex h-4 w-4 items-center justify-center rounded-full border transition-colors ${active ? "border-accent bg-accent" : "border-foreground/25"}`}>
-                                <AnimatePresence>{active && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} className="h-1.5 w-1.5 rounded-full bg-white" />}</AnimatePresence>
+                              <Icon className={`h-5 w-5 ${active ? "text-foreground" : "text-foreground/65"}`} />
+                              <span className={`flex h-4 w-4 items-center justify-center rounded-full border transition-colors ${active ? "border-foreground bg-foreground" : "border-foreground/25"}`}>
+                                <AnimatePresence>{active && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} className="h-1.5 w-1.5 rounded-full bg-background" />}</AnimatePresence>
                               </span>
                             </span>
                             <span className="mt-4 text-sm font-medium">{m.label}</span>
@@ -363,7 +362,6 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
           {(items.length > 0 || step === 2) && (
             <aside className="lg:sticky lg:top-6 lg:self-start">
               <motion.div layout className="relative overflow-hidden rounded-2xl border border-surface-border bg-surface shadow-[0_24px_60px_-30px_rgba(0,0,0,0.6)]">
-                <div aria-hidden="true" className="h-1 bg-gradient-to-r from-accent via-fuchsia-500 to-[#00b1ea]" />
                 <div className="border-b border-surface-border p-5">
                   <p className="text-sm font-medium">Resumo do pedido</p>
                   <p className="mt-0.5 text-xs text-foreground/60">{summaryItems.length} {summaryItems.length === 1 ? "item" : "itens"}</p>
@@ -399,7 +397,7 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
                 {step !== 2 && (
                   <div className="border-t border-surface-border p-5">
                     {step === 0 ? (
-                      <button type="button" disabled={!canContinue} onClick={() => setStep(1)} className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-accent to-[color-mix(in_srgb,var(--accent)_80%,black)] text-sm font-medium text-white shadow-[0_8px_24px_-8px_var(--accent)] transition-[filter,transform] hover:brightness-110 active:scale-[0.99] disabled:opacity-40 disabled:shadow-none">
+                      <button type="button" disabled={!canContinue} onClick={() => setStep(1)} className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-sm font-semibold text-background transition-[opacity,transform] hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40">
                         {checking ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                         {checking ? "Conferindo itens…" : "Ir para pagamento"}
                         {!checking && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />}
@@ -407,12 +405,12 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
                     ) : real && method === "card" ? (
                       <p className="flex items-center justify-center gap-2 text-center text-[13px] text-foreground/70"><CreditCard className="h-4 w-4" /> Preencha o cartão e toque em Pagar.</p>
                     ) : real ? (
-                      <button type="button" disabled={submitting || !canContinue || Boolean(pixOrder)} onClick={() => void createPix()} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-accent to-[color-mix(in_srgb,var(--accent)_80%,black)] text-sm font-medium text-white shadow-[0_8px_24px_-8px_var(--accent)] transition-[filter,transform] hover:brightness-110 active:scale-[0.99] disabled:opacity-40 disabled:shadow-none">
+                      <button type="button" disabled={submitting || !canContinue || Boolean(pixOrder)} onClick={() => void createPix()} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-sm font-semibold text-background transition-[opacity,transform] hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40">
                         {submitting || pixOrder ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4" />}
                         {submitting ? "Gerando Pix…" : pixOrder ? "Aguardando pagamento…" : `Gerar Pix de ${money(chargeCents)}`}
                       </button>
                     ) : (
-                      <button type="button" disabled={submitting || !canContinue} onClick={() => void confirm()} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-accent to-[color-mix(in_srgb,var(--accent)_80%,black)] text-sm font-medium text-white shadow-[0_8px_24px_-8px_var(--accent)] transition-[filter,transform] hover:brightness-110 active:scale-[0.99] disabled:opacity-40 disabled:shadow-none">
+                      <button type="button" disabled={submitting || !canContinue} onClick={() => void confirm()} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-sm font-semibold text-background transition-[opacity,transform] hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40">
                         {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
                         {submitting ? "Confirmando…" : summaryUnknown ? "Confirmar pedido" : `Pagar ${money(summaryTotal)}`}
                       </button>

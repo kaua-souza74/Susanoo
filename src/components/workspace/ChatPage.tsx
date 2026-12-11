@@ -5,7 +5,7 @@ import { PageSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { ArrowUp, Paperclip, X, FileText, UserRound, Loader2, Search, ShieldAlert, Pin, ArrowLeft, Trash2, AlertTriangle, MoreHorizontal, Check, CheckCheck, MessageSquare } from "lucide-react";
+import { ArrowUp, Paperclip, X, FileText, UserRound, Loader2, Search, ShieldAlert, Pin, ArrowLeft, Trash2, AlertTriangle, MoreHorizontal, Check, CheckCheck, MessageSquare, BadgeCheck } from "lucide-react";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { playNotificationSound } from "@/lib/utils";
 import { CHAT_ATTACHMENT_MAX_COUNT, validateChatAttachmentBatch } from "@/lib/chat/attachment-validation.mjs";
@@ -550,7 +550,11 @@ function ChatPageContent() {
 
     const openParticipantProfile = (profileId?: string | null) => {
         if (!profileId) return;
-        router.push(`/developers/${profileId}`);
+        // Cliente abrindo um dev vai para a conta profissional do dev;
+        // qualquer outro caso (dev abrindo cliente, equipe etc.) abre a conta do membro.
+        const targetRole = profilesMapState[profileId]?.role;
+        const viewerIsDeveloper = profile?.role === 'developer' || profile?.role === 'admin';
+        router.push(targetRole === 'developer' && !viewerIsDeveloper ? `/developers/${profileId}` : `/members/${profileId}`);
     };
 
     const handleDeleteMessage = async () => {
@@ -873,13 +877,23 @@ function ChatPageContent() {
                                         <UserRound className="h-4 w-4" />
                                     )}
                                 </span>
-                                <button type="button" onClick={() => openParticipantProfile(activeChannel.profileId)} disabled={!activeChannel.profileId} className="min-w-0 text-left disabled:cursor-default">
-                                    <h1 className="truncate text-sm font-semibold text-foreground transition-colors enabled:hover:text-accent">{activeChannel.name}</h1>
+                                {activeChannel.profileId || activeChannel.isStaff ? (
+                                <button type="button" onClick={() => activeChannel.isStaff ? router.push('/members/susanoo') : openParticipantProfile(activeChannel.profileId)} className="group min-w-0 cursor-pointer text-left">
+                                    <h1 className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-accent">{activeChannel.name}{activeChannel.isStaff ? <BadgeCheck className="ml-1 inline h-4 w-4 fill-accent text-background align-[-3px]" aria-label="Conta verificada" /> : null}</h1>
                                     <p className="flex items-center gap-1.5 truncate text-xs text-foreground/60">
                                         {realtimeStatus === "SUBSCRIBED" && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />}
                                         {activeChannel.sub}
                                     </p>
                                 </button>
+                                ) : (
+                                <div className="min-w-0">
+                                    <h1 className="truncate text-sm font-semibold text-foreground">{activeChannel.name}</h1>
+                                    <p className="flex items-center gap-1.5 truncate text-xs text-foreground/60">
+                                        {realtimeStatus === "SUBSCRIBED" && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />}
+                                        {activeChannel.sub}
+                                    </p>
+                                </div>
+                                )}
                             </div>
                             <div className="relative" ref={headerMenuRef}>
                                 <button
@@ -903,10 +917,12 @@ function ChatPageContent() {
                                                 <Pin className="h-4 w-4 text-foreground/60" /> {pinnedChannelIds.includes(activeChannel.id) ? 'Desafixar conversa' : 'Fixar conversa'}
                                             </button>
                                             <ChatNotificationSettings variant="menu" />
+                                            {activeChannel.type !== 'support' && (<>
                                             <div className="my-1 h-px bg-surface-border" />
                                             <button role="menuitem" type="button" onClick={() => { setHeaderMenuOpen(false); setShowRemoveConversation(true); }} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-red-500 hover:bg-red-500/10">
-                                                <Trash2 className="h-4 w-4" /> {activeChannel.type === 'support' ? 'Excluir conversa' : 'Sair da conversa'}
+                                                <Trash2 className="h-4 w-4" /> Sair da conversa
                                             </button>
+                                            </>)}
                                         </motion.div>
                                     )}
                                 </AnimatePresence>

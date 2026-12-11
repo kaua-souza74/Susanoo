@@ -1,4 +1,5 @@
 "use client";
+import { SelectMenu } from "@/components/ui/select-menu";
 import { ProgressiveImage } from "@/components/ui/progressive-image";
 import { useEffect, useRef, useState, Suspense, type KeyboardEvent } from "react";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
@@ -566,17 +567,15 @@ function IntegratedTimelineContent() {
                       <p className="mt-0.5 text-[13px] text-foreground/60">{step.date || "Sem data"}{step.description ? ` · ${step.description}` : ""}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <select
+                      <SelectMenu
+                        ariaLabel={`Status de ${step.title}`}
+                        className="min-w-40"
+                        triggerClassName="h-8 rounded-lg px-2.5 text-[13px]"
                         value={step.status}
                         disabled={saving === step.id}
-                        onChange={e => void manage(step.id, { action: "step.update", id: step.id, data: { status: e.target.value } })}
-                        aria-label={`Status de ${step.title}`}
-                        className="h-8 rounded-lg border border-surface-border bg-surface px-2 text-[13px] text-foreground"
-                      >
-                        <option value="upcoming">Próxima</option>
-                        <option value="current">Em andamento</option>
-                        <option value="completed">Concluída</option>
-                      </select>
+                        onChange={v => void manage(step.id, { action: "step.update", id: step.id, data: { status: v } })}
+                        options={[{ value: "upcoming", label: "Próxima" }, { value: "current", label: "Em andamento" }, { value: "completed", label: "Concluída" }]}
+                      />
                       <button type="button" disabled={saving === step.id} onClick={() => void manage(step.id, { action: "step.delete", id: step.id })} aria-label={`Remover ${step.title}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-foreground/45 transition-colors hover:bg-red-500/10 hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
                     </div>
                   </li>

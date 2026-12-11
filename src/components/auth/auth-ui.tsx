@@ -186,4 +186,3 @@ export function describeAuthError(message: string | undefined, fallback: string)
   if (text.includes("email not confirmed")) return "Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.";
   return fallback;
 }
-

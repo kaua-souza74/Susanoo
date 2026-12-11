@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CardPayment, initMercadoPago } from "@mercadopago/sdk-react";
 import {
   CheckCircle2,
@@ -72,6 +72,18 @@ export function MercadoPagoCardBrick({
   const submissionErrorRef = useRef(false);
   const checkoutSessionIdRef = useRef<string | null>(null);
   const deviceSessionIdRef = useRef<string | null>(null);
+  // O <CardPayment> do SDK destrói e recria o formulário sempre que um callback
+  // muda de identidade. Callbacks instáveis faziam o Brick entrar em loop de
+  // recriação até falhar ("fields_setup_failed_after_3_tries" / "Ocorreu um erro").
+  // Por isso tudo que muda fica em refs e os callbacks passados ao SDK são estáveis.
+  const onStatusChangeRef = useRef(onStatusChange);
+  const diagnosticsRef = useRef(diagnosticsEnabled);
+  const cartItemsRef = useRef(cartItems);
+  useEffect(() => {
+    onStatusChangeRef.current = onStatusChange;
+    diagnosticsRef.current = diagnosticsEnabled;
+    cartItemsRef.current = cartItems;
+  }, [onStatusChange, diagnosticsEnabled, cartItems]);
 
   const initialization = useMemo(
     () => ({ amount: amountInCents / 100 }),
@@ -107,7 +119,7 @@ export function MercadoPagoCardBrick({
     (attempt: BrickPaymentResponse | CardAttemptStatusResponse) => {
       setResult(attempt);
       setSubmitMessage(cardStatusMessage(attempt.status));
-      onStatusChange?.(attempt.status);
+      onStatusChangeRef.current?.(attempt.status);
       if (attempt.status === "rejected" && checkoutSessionIdRef.current) {
         markCardAttemptRejected(
           sessionStorage,
@@ -116,7 +128,7 @@ export function MercadoPagoCardBrick({
         );
       }
     },
-    [onStatusChange, serviceId, sessionScope],
+    [serviceId, sessionScope],
   );
 
   const handleSubmit = useCallback(
@@ -135,7 +147,7 @@ export function MercadoPagoCardBrick({
         recordValue(additionalData, "paymentTypeId"),
       );
 
-      if (diagnosticsEnabled) {
+      if (diagnosticsRef.current) {
         console.info("[Mercado Pago Card Payment Brick] onSubmit", {
           payment_method_id: safeString(recordValue(formData, "payment_method_id")),
           payment_type_id: paymentTypeId,
@@ -163,7 +175,7 @@ export function MercadoPagoCardBrick({
             randomUUID: () => crypto.randomUUID(),
           });
         checkoutSessionIdRef.current = checkoutSessionId;
-        onStatusChange?.("pending");
+        onStatusChangeRef.current?.("pending");
 
         const response = await fetch("/api/mercadopago/brick/payment", {
           method: "POST",
@@ -173,7 +185,7 @@ export function MercadoPagoCardBrick({
           },
           body: JSON.stringify({
             serviceId,
-            ...(cartItems ? { cartItems } : {}),
+            ...(cartItemsRef.current ? { cartItems: cartItemsRef.current } : {}),
             checkoutSessionId,
             deviceSessionId:
               deviceSessionIdRef.current ?? readMercadoPagoDeviceSessionId(),
@@ -215,7 +227,7 @@ export function MercadoPagoCardBrick({
         }
       } catch (error: unknown) {
         submissionErrorRef.current = true;
-        onStatusChange?.(null);
+        onStatusChangeRef.current?.(null);
         setSubmitMessage(
           error instanceof BrickSubmissionError
             ? error.message
@@ -227,15 +239,35 @@ export function MercadoPagoCardBrick({
         setIsSubmitting(false);
       }
     },
-    [
-      applyAttemptStatus,
-      diagnosticsEnabled,
-      onStatusChange,
-      serviceId,
-      cartItems,
-      sessionScope,
-    ],
+    [applyAttemptStatus, serviceId, sessionScope],
   );
+
+  const handleReady = useCallback(() => {
+    deviceSessionIdRef.current = readMercadoPagoDeviceSessionId();
+    setIsReady(true);
+  }, []);
+
+  const handleError = useCallback((error: { type?: string; cause?: string; message?: string }) => {
+    setIsReady(true);
+    if (diagnosticsRef.current) {
+      console.error("[Mercado Pago Card Brick] error", {
+        type: error.type ?? null,
+        cause: error.cause ?? null,
+        message: error.message ?? null,
+      });
+    }
+    if (submissionErrorRef.current) {
+      submissionErrorRef.current = false;
+      return;
+    }
+    if (!submitLockRef.current) {
+      setSubmitMessage(
+        error.type === "non_critical"
+          ? "Mercado Pago não conseguiu validar este cartão no momento."
+          : "Não foi possível carregar o formulário de cartão. Tente novamente.",
+      );
+    }
+  }, []);
 
   const handleExplicitRetry = useCallback(() => {
     checkoutSessionIdRef.current = beginNewCardAttempt({
@@ -247,10 +279,10 @@ export function MercadoPagoCardBrick({
     submissionErrorRef.current = false;
     setResult(null);
     setSubmitMessage(null);
-    onStatusChange?.(null);
+    onStatusChangeRef.current?.(null);
     setIsReady(false);
     setBrickAttemptKey((current) => current + 1);
-  }, [onStatusChange, serviceId, sessionScope]);
+  }, [serviceId, sessionScope]);
 
   if (!publicKey) {
     return (
@@ -300,34 +332,9 @@ export function MercadoPagoCardBrick({
             initialization={initialization}
             customization={customization}
             locale="pt-BR"
-            onReady={() => {
-              deviceSessionIdRef.current = readMercadoPagoDeviceSessionId();
-              setIsReady(true);
-            }}
+            onReady={handleReady}
             onSubmit={handleSubmit}
-            onError={(error) => {
-              setIsReady(true);
-
-              if (diagnosticsEnabled) {
-                console.error("[Mercado Pago Card Brick] error", {
-                  type: error.type ?? null,
-                  cause: error.cause ?? null,
-                  message: error.message ?? null,
-                });
-              }
-
-              if (submissionErrorRef.current) {
-                submissionErrorRef.current = false;
-                return;
-              }
-              if (!submitLockRef.current) {
-                setSubmitMessage(
-                  error.type === "non_critical"
-                    ? "Mercado Pago não conseguiu validar este cartão no momento."
-                    : "Não foi possível carregar o formulário de cartão. Tente novamente.",
-                );
-              }
-            }}
+            onError={handleError}
           />
         </div>
 

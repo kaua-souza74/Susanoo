@@ -6,10 +6,13 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Check, CheckCircle2, ChevronDown, Loader2, MessageCircle, Search, UserRound, Users, WandSparkles, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { DatePicker, toIsoDate } from "@/components/ui/date-picker";
 
 type Developer = { id: string; name: string | null; avatar_url: string | null; skills: string[] | null };
 
 const BUDGET_OPTIONS = ["A definir", "Até R$ 1.500", "R$ 1.500 a R$ 3.000", "R$ 3.000 a R$ 6.000", "Acima de R$ 6.000"];
+const MIN_DEADLINE_DAYS = 7;
+const minDeadline = () => { const date = new Date(); date.setDate(date.getDate() + MIN_DEADLINE_DAYS); return toIsoDate(date); };
 const normalizeSearch = (value: string) =>
   value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
 
@@ -86,6 +89,10 @@ export function CustomSiteRequestModal({ open, onClose }: { open: boolean; onClo
     event.preventDefault();
     if (assignmentType === "developer" && !developerId) {
       setErrorMessage("Escolha um desenvolvedor para continuar.");
+      return;
+    }
+    if (deadline && deadline < minDeadline()) {
+      setErrorMessage(`O prazo desejado precisa ser de pelo menos ${MIN_DEADLINE_DAYS} dias a partir de hoje.`);
       return;
     }
     setSubmitting(true);
@@ -206,7 +213,7 @@ export function CustomSiteRequestModal({ open, onClose }: { open: boolean; onClo
                       <AnimatePresence>{budgetMenuOpen ? <motion.div initial={{ opacity: 0, y: 6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 4, scale: 0.98 }} role="listbox" aria-label="Faixa de investimento" className="absolute bottom-full left-0 z-50 mb-2 w-full min-w-56 space-y-1 rounded-2xl border border-surface-border bg-surface p-2 shadow-2xl">{BUDGET_OPTIONS.map((option) => <button key={option} type="button" role="option" aria-selected={(budgetRange || "A definir") === option} onClick={() => { setBudgetRange(option === "A definir" ? "" : option); setBudgetMenuOpen(false); }} className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-bold transition-colors ${(budgetRange || "A definir") === option ? "bg-accent/10 text-accent" : "text-foreground/60 hover:bg-foreground/5 hover:text-foreground"}`}><span>{option}</span>{(budgetRange || "A definir") === option ? <Check className="h-3.5 w-3.5" /> : null}</button>)}</motion.div> : null}</AnimatePresence>
                     </div>
                   </Field>
-                  <Field label="Prazo desejado"><input type="date" value={deadline} onChange={(event) => setDeadline(event.target.value)} className="field-input" /></Field>
+                  <Field label="Prazo desejado"><DatePicker value={deadline} onChange={setDeadline} min={minDeadline()} placeholder="Mín. 7 dias" /></Field>
                   <Field label="Site de referência"><input type="url" value={referenceUrl} onChange={(event) => setReferenceUrl(event.target.value)} placeholder="https://..." className="field-input" /></Field>
                 </div>
                 {errorMessage ? <p role="alert" className="mt-4 rounded-xl bg-red-500/10 px-4 py-3 text-xs font-bold text-red-500">{errorMessage}</p> : null}

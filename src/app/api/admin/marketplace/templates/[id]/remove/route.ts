@@ -12,7 +12,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 export async function POST(request: NextRequest, context: RouteContext) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ error: "Origem inválida" }, { status: 403, headers: HEADERS });
   const auth = await authorizeAdminRequest(request);
-  if (!auth.authorized || auth.response) return auth.response ?? NextResponse.json({ error: "Acesso negado" }, { status: 403, headers: HEADERS });
+  if (!auth.authorized || !auth.userId || auth.response) return auth.response ?? NextResponse.json({ error: "Acesso negado" }, { status: 403, headers: HEADERS });
 
   const { id } = await context.params;
   if (!isValidUUID(id)) return NextResponse.json({ error: "Site inválido" }, { status: 400, headers: HEADERS });
@@ -25,24 +25,20 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   try {
     const supabase = getAdminServiceClient();
-    const { data: updated, error } = await supabase
-      .from("marketplace_templates")
-      .update({ status: "removed", updated_at: new Date().toISOString() })
-      .eq("id", id)
-      .eq("status", "approved")
-      .select("id,name,dev_id,status")
-      .maybeSingle();
-    if (error) return NextResponse.json({ error: "Não foi possível remover o site." }, { status: 500, headers: HEADERS });
-    if (!updated) return NextResponse.json({ error: "Este site não está mais publicado." }, { status: 409, headers: HEADERS });
-
-    const { error: notifyError } = await supabase.from("notifications").insert({
-      user_id: updated.dev_id,
-      type: "error",
-      title: `Site removido do Marketplace: ${updated.name}`,
-      content: reason,
+    const { data, error } = await supabase.rpc("admin_remove_marketplace_template", {
+      p_template_id: id,
+      p_actor: auth.userId,
+      p_reason: reason,
     });
-
-    return NextResponse.json({ template: { id: updated.id, status: updated.status }, notified: !notifyError }, { status: 200, headers: HEADERS });
+    if (error) return NextResponse.json({ error: "Não foi possível remover o site e registrar a revisão." }, { status: error.code === "22023" ? 409 : 500, headers: HEADERS });
+    const result = data as { status?: string; removed_project_count?: number; publishing_suspended?: boolean; review_required?: boolean } | null;
+    if (!result || result.status !== "removed") return NextResponse.json({ error: "A remoção não foi confirmada." }, { status: 500, headers: HEADERS });
+    return NextResponse.json({
+      template: { id, status: result.status },
+      removedProjectCount: result.removed_project_count ?? 0,
+      publishingSuspended: result.publishing_suspended === true,
+      reviewRequired: result.review_required === true,
+    }, { status: 200, headers: HEADERS });
   } catch {
     return NextResponse.json({ error: "Erro interno no servidor" }, { status: 500, headers: HEADERS });
   }

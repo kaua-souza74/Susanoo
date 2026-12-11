@@ -1,4 +1,5 @@
 "use client";
+import { SelectMenu } from "@/components/ui/select-menu";
 import { ProgressiveImage } from "@/components/ui/progressive-image";
 import { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -616,13 +617,7 @@ export default function PublishMarketplaceModal({
                             <textarea id="tpl-specs" value={specificationsText} maxLength={5000} onChange={(e) => setSpecificationsText(e.target.value)} rows={3} placeholder={"Páginas: 5\nFunciona no celular: Sim"} aria-describedby="tpl-specs-hint" className={`${inputCls} resize-y`} />
                           </Field>
                           <Field id="tpl-inst" label="Parcelamento sugerido" optional hint="Em quantas vezes você gostaria que o cliente pudesse pagar. As condições finais são definidas no pagamento.">
-                            <div className="relative">
-                              <select id="tpl-inst" value={installments} onChange={(e) => setInstallments(e.target.value)} aria-describedby="tpl-inst-hint" className={`${inputCls} cursor-pointer appearance-none pr-10`}>
-                                <option value="">Sem preferência</option>
-                                {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n === 1 ? "À vista" : `Até ${n}x`}</option>)}
-                              </select>
-                              <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/50" />
-                            </div>
+                            <SelectMenu id="tpl-inst" value={installments} onChange={setInstallments} triggerClassName="h-11 rounded-xl px-3.5 text-sm" placeholder="Sem preferência" options={[{ value: "", label: "Sem preferência" }, ...Array.from({ length: 12 }, (_, i) => i + 1).map((n) => ({ value: String(n), label: n === 1 ? "À vista" : `Até ${n}x` }))]} />
                           </Field>
                         </div>
                       </details>

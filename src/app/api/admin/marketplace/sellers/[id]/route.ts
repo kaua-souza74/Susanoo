@@ -29,10 +29,15 @@ export async function GET(request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
   if (!isValidUUID(id)) return NextResponse.json({ error: "Desenvolvedor inválido" }, { status: 400, headers: PRIVATE_RESPONSE_HEADERS });
   try {
-    const { data, error } = await getAdminServiceClient().from("marketplace_seller_authorizations")
+    const service = getAdminServiceClient();
+    const { data, error } = await service.from("marketplace_seller_authorizations")
       .select("user_id,active,granted_at,updated_at").eq("user_id", id).maybeSingle();
     if (error) return NextResponse.json({ error: "Não foi possível consultar a autorização. Verifique a compatibilidade do schema." }, { status: 503, headers: PRIVATE_RESPONSE_HEADERS });
-    return NextResponse.json({ authorized: data?.active === true, authorization: data ?? null }, { headers: PRIVATE_RESPONSE_HEADERS });
+    const moderationResult = await service.from("marketplace_developer_moderation")
+      .select("removed_project_count,publishing_suspended,review_required,reviewed_at,review_notes")
+      .eq("user_id", id).maybeSingle();
+    if (moderationResult.error) return NextResponse.json({ error: "Não foi possível consultar o estado de moderação." }, { status: 503, headers: PRIVATE_RESPONSE_HEADERS });
+    return NextResponse.json({ authorized: data?.active === true, authorization: data ?? null, moderation: moderationResult.data ?? null }, { headers: PRIVATE_RESPONSE_HEADERS });
   } catch {
     return NextResponse.json({ error: "Não foi possível consultar a autorização." }, { status: 500, headers: PRIVATE_RESPONSE_HEADERS });
   }
@@ -54,6 +59,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "O perfil selecionado não está marcado como desenvolvedor" }, { status: 409, headers: PRIVATE_RESPONSE_HEADERS });
     }
     const supabase = getAdminServiceClient();
+    const { data: moderation, error: moderationError } = await supabase.from("marketplace_developer_moderation")
+      .select("publishing_suspended,review_required").eq("user_id", id).maybeSingle();
+    if (moderationError) return NextResponse.json({ error: "Não foi possível validar a revisão de moderação." }, { status: 503, headers: PRIVATE_RESPONSE_HEADERS });
+    if (moderation?.publishing_suspended) return NextResponse.json({ error: "Esta conta está suspensa para publicação. Resolva a revisão na fila de moderação antes de autorizar." }, { status: 409, headers: PRIVATE_RESPONSE_HEADERS });
     const now = new Date().toISOString();
     const { error } = await supabase.from("marketplace_seller_authorizations").upsert({
       user_id: id,

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, BadgeCheck, Calendar, GraduationCap, MapPin, MessageSquareText, Star, Users } from "lucide-react";
 import { MotionConfig, motion } from "framer-motion";
+import { DeveloperSitesGallery } from "@/components/marketplace/DeveloperSitesGallery";
+import { SocialLinksRow } from "@/components/profile/SocialLinksRow";
 import { ReviewsSection, type ReviewSummary } from "@/components/ReviewsSection";
 import { supabase } from "@/lib/supabase";
 import { hasCompletedClientProfile } from "@/lib/account";
@@ -167,6 +169,7 @@ export default function DeveloperProfilePage({ params }: { params: Promise<{ id:
                             <p className={`mt-2 max-w-2xl whitespace-pre-line text-[15px] leading-relaxed ${dev.bio ? "text-foreground/75" : "text-foreground/50"}`}>
                                 {dev.bio || "Este profissional ainda não escreveu uma apresentação."}
                             </p>
+                            <div className="mt-4"><SocialLinksRow value={(dev as { social_links?: unknown }).social_links} /></div>
                             {skills.length > 0 && (
                                 <div className="mt-5 flex flex-wrap gap-1.5">
                                     {skills.map((skill, i) => (
@@ -179,23 +182,8 @@ export default function DeveloperProfilePage({ params }: { params: Promise<{ id:
                         </section>
 
                         <section>
-                            <h2 className="text-[13px] text-foreground/60">Projetos{devProjects.length > 0 && <span className="ml-1.5 tabular-nums text-foreground/45">{devProjects.length}</span>}</h2>
-                            {devProjects.length > 0 ? (
-                                <ul className="mt-3 grid grid-cols-1 gap-5 sm:grid-cols-2">
-                                    {devProjects.map(proj => (
-                                        <li key={proj.id} className="group">
-                                            <div className="aspect-[16/10] overflow-hidden rounded-xl border border-surface-border bg-foreground/[0.03] transition-colors group-hover:border-foreground/25">
-                                                {proj.cover_url
-                                                    ? <ProgressiveImage src={proj.cover_url} alt={`Prévia de ${proj.name}`} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
-                                                    : <div className="flex h-full items-center justify-center text-3xl font-semibold uppercase text-foreground/10">{proj.name.substring(0, 2)}</div>}
-                                            </div>
-                                            <p className="mt-2.5 truncate text-sm font-medium">{proj.name}</p>
-                                        </li>
-                                    ))}
-                                </ul>
-                            ) : (
-                                <p className="mt-2 text-[13px] text-foreground/55">Nenhum projeto publicado na vitrine ainda.</p>
-                            )}
+                            <h2 className="mb-3 text-[13px] text-foreground/60">Sites publicados</h2>
+                            <DeveloperSitesGallery developerId={dev.id} />
                         </section>
 
                         <section ref={reviewsRef} className="scroll-mt-6">

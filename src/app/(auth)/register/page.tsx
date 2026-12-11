@@ -352,6 +352,10 @@ function RegisterForm() {
           </div>
         </div>
 
+        <p className="text-xs leading-relaxed text-white/45">
+          Antes de continuar, consulte os <Link href="/termos" target="_blank" className="font-semibold text-violet-300 underline">Termos de Serviço</Link> e a <Link href="/privacidade" target="_blank" className="font-semibold text-violet-300 underline">Política de Privacidade</Link>.
+        </p>
+
         <motion.button
           type="submit"
           disabled={status !== "idle" || !passwordIsValid}

@@ -13,6 +13,10 @@ import { compressImageLosslessly } from "@/lib/images/compress-losslessly";
 import { emptyTaskProgress, loadTaskProgress, WORK_ITEMS_READ_ENABLED } from "@/lib/work-items/progress.mjs";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { SelectMenu } from "@/components/ui/select-menu";
+import { ProductQuickView, type QuickViewTarget } from "@/components/marketplace/ProductQuickView";
+import { DeveloperSitesGallery } from "@/components/marketplace/DeveloperSitesGallery";
+import { BR_STATES, SOCIAL_KEYS, SOCIAL_META, normalizeSocialLink, readSocialLinks, type SocialKey } from "@/lib/profile/social-links";
 
 const DEFAULT_BIOS = ["Desenvolvedor de soluções na Susanoo.", "Comerciante inovando com a Susanoo."];
 const PROFILE_MEDIA_BUCKET = "avatars";
@@ -49,6 +53,12 @@ type FieldProps = {
 
 const fieldClass = "w-full rounded-lg border border-surface-border bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-foreground/25 hover:border-foreground/20 focus:border-foreground/40 focus:ring-4 focus:ring-foreground/[0.04]";
 
+const autoGrow = (el: HTMLTextAreaElement | null) => {
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + 2}px`;
+};
+
 const Field = ({ label, value, onChange, placeholder, hint, optional, textarea, type = "text", inputMode, autoComplete, maxLength, className = "", trailing, readOnly }: FieldProps) => (
     <label className={`block ${className}`}>
         <span className="mb-1.5 flex items-baseline justify-between gap-2 text-[13px] font-medium text-foreground/70">
@@ -57,7 +67,7 @@ const Field = ({ label, value, onChange, placeholder, hint, optional, textarea, 
         </span>
         <span className="relative block">
             {textarea ? (
-                <textarea value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} maxLength={maxLength} rows={3} className={`${fieldClass} min-h-[84px] resize-y py-2 leading-relaxed`} />
+                <textarea ref={autoGrow} onInput={e => autoGrow(e.currentTarget)} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} maxLength={maxLength} rows={3} className={`${fieldClass} min-h-[84px] resize-none py-2 leading-relaxed [field-sizing:content]`} />
             ) : (
                 <input type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} inputMode={inputMode} autoComplete={autoComplete} maxLength={maxLength} readOnly={readOnly} className={`${fieldClass} h-9 ${trailing ? "pr-9" : ""} ${readOnly ? "cursor-not-allowed text-foreground/65" : ""}`} />
             )}
@@ -123,6 +133,11 @@ export default function ProfilePage() {
     const [profileType, setProfileType] = useState<"Comércio" | "Desenvolvedor">("Comércio");
     const [activeTab, setActiveTab] = useState<"Informações" | "Curtidos" | "Minhas Compras">("Informações");
     const [toastMessage, setToastMessage] = useState<string | null>(null);
+    useEffect(() => {
+        const tab = new URLSearchParams(window.location.search).get("tab");
+        if (tab === "curtidos") setActiveTab("Curtidos");
+        else if (tab === "compras") setActiveTab("Minhas Compras");
+    }, []);
     const [showUnsavedModal, setShowUnsavedModal] = useState(false);
     const [pendingUrl, setPendingUrl] = useState<string | null>(null);
     const [isSavingAndNavigating, setIsSavingAndNavigating] = useState(false);
@@ -137,9 +152,11 @@ export default function ProfilePage() {
         name: "",
         bio: "",
         location: "",
-        website: "",
         github: "",
-        twitter: "",
+        instagram: "",
+        facebook: "",
+        tiktok: "",
+        youtube: "",
         phone: "",
         email: "",
         avatar_url: "",
@@ -164,6 +181,8 @@ export default function ProfilePage() {
     const [skills, setSkills] = useState<string[]>([]);
     const [newSkill, setNewSkill] = useState("");
     const [likedProjects, setLikedProjects] = useState<any[]>([]);
+    const [quickView, setQuickView] = useState<QuickViewTarget | null>(null);
+    const [ownUserId, setOwnUserId] = useState<string | null>(null);
     const [likesError, setLikesError] = useState<string | null>(null);
 
     const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -185,6 +204,7 @@ export default function ProfilePage() {
                 accountType = await getProfileAccountType(user.id) ?? "Comércio";
                 setProfileType(accountType);
                 setMemberSince(user.created_at ?? null);
+                setOwnUserId(user.id);
             }
             const meta = user?.user_metadata || {};
 
@@ -215,6 +235,7 @@ export default function ProfilePage() {
             const mergedLocation = dbProfile?.location || meta.location || localData.location || (meta.city && meta.state ? `${meta.city}, ${meta.state}` : (localData.city && localData.state ? `${localData.city}, ${localData.state}` : ""));
             const mergedSkills = dbProfile?.skills || meta.skills || localData.specialties || localData.skills || [];
 
+            const dbSocial = readSocialLinks(dbProfile?.social_links);
             const initialFormData = {
                 name: mergedName,
                 email: mergedEmail,
@@ -222,9 +243,11 @@ export default function ProfilePage() {
                 banner_url: mergedBanner,
                 bio: mergedBio,
                 location: mergedLocation,
-                website: meta.website || localData.website || "",
-                github: meta.github || localData.github || "",
-                twitter: meta.twitter || localData.twitter || "",
+                github: dbSocial.github || meta.github || localData.github || "",
+                instagram: dbSocial.instagram || meta.instagram || localData.instagram || "",
+                facebook: dbSocial.facebook || meta.facebook || localData.facebook || "",
+                tiktok: dbSocial.tiktok || meta.tiktok || localData.tiktok || "",
+                youtube: dbSocial.youtube || meta.youtube || localData.youtube || "",
                 phone: meta.phone || localData.phone || "",
                 cnpj: meta.cnpj || localData.cnpj || "",
                 storeName: meta.storeName || localData.storeName || "",
@@ -236,8 +259,9 @@ export default function ProfilePage() {
                 neighborhood: meta.neighborhood || localData.neighborhood || "",
                 city: meta.city || localData.city || "",
                 state: meta.state || localData.state || "",
-                linkedin: meta.linkedin || localData.linkedin || "",
-                portfolio: meta.portfolio || localData.portfolio || "",
+                linkedin: dbSocial.linkedin || meta.linkedin || localData.linkedin || "",
+                // O antigo campo "Site" passou a ser o portfólio.
+                portfolio: dbSocial.portfolio || meta.portfolio || meta.website || localData.portfolio || localData.website || "",
                 experience: meta.experience || localData.experience || ""
             };
 
@@ -448,6 +472,14 @@ export default function ProfilePage() {
                 ? !!(formData.name && formData.storeName && formData.cep && formData.address && formData.city)
                 : !!(formData.name && formData.bio);
 
+            const socialLinks: Partial<Record<SocialKey, string>> = {};
+            for (const key of SOCIAL_KEYS) {
+                const raw = formData[key];
+                if (!raw?.trim()) continue;
+                const normalized = normalizeSocialLink(key, raw);
+                if (!normalized) { showToast(`O link de ${SOCIAL_META[key].label} não é válido.`); setLoading(false); return; }
+                socialLinks[key] = normalized;
+            }
             const profilePayload = {
                 name: formData.name,
                 email: formData.email,
@@ -456,9 +488,13 @@ export default function ProfilePage() {
                 bio: formData.bio,
                 location: formData.location,
                 phone: formData.phone,
-                website: formData.website,
+                website: null,
+                twitter: null,
                 github: formData.github,
-                twitter: formData.twitter,
+                instagram: formData.instagram,
+                facebook: formData.facebook,
+                tiktok: formData.tiktok,
+                youtube: formData.youtube,
                 cnpj: formData.cnpj,
                 storeName: formData.storeName,
                 segment: formData.segment,
@@ -484,6 +520,7 @@ export default function ProfilePage() {
                         location: formData.location || null,
                         avatar_url: formData.avatar_url || null,
                         skills: skills || [],
+                        social_links: socialLinks,
                         likes_private: likesPrivate
                     });
 
@@ -695,10 +732,13 @@ export default function ProfilePage() {
                                             <Field label="Número" value={formData.number} onChange={update("number")} inputMode="numeric" maxLength={10} />
                                             <Field label="Complemento" optional value={formData.complement} onChange={update("complement")} placeholder="Sala, andar, bloco" autoComplete="address-line2" />
                                         </div>
-                                        <div className="grid gap-4 sm:grid-cols-[1fr_1fr_90px]">
+                                        <div className="grid gap-4 sm:grid-cols-[1fr_1fr_1fr]">
                                             <Field label="Bairro" value={formData.neighborhood} onChange={update("neighborhood")} />
-                                            <Field label="Cidade" value={formData.city} onChange={value => setFormData(prev => ({ ...prev, city: value, location: value && prev.state ? `${value}, ${prev.state}` : prev.location }))} autoComplete="address-level2" />
-                                            <Field label="UF" value={formData.state} onChange={value => { const uf = value.toUpperCase().slice(0, 2); setFormData(prev => ({ ...prev, state: uf, location: prev.city && uf ? `${prev.city}, ${uf}` : prev.location })); }} autoComplete="address-level1" />
+                                            <Field label="Cidade" value={formData.city} onChange={raw => { const value = raw.replace(/[0-9]/g, ""); setFormData(prev => ({ ...prev, city: value, location: value && prev.state ? `${value}, ${prev.state}` : prev.location })); }} autoComplete="address-level2" />
+                                            <div className="block">
+                                                <span className="mb-1.5 block text-[13px] font-medium text-foreground/70">Estado</span>
+                                                <SelectMenu searchable value={formData.state} placeholder="Selecione" options={BR_STATES.map(st => ({ value: st.uf, label: st.name, hint: st.uf }))} onChange={uf => setFormData(prev => ({ ...prev, state: uf, location: prev.city && uf ? `${prev.city}, ${uf}` : prev.location }))} />
+                                            </div>
                                         </div>
                                     </Section>
                                 )}
@@ -731,15 +771,18 @@ export default function ProfilePage() {
                                     </div>
                                 </Section>
 
-                                <Section title="Links" description="Opcional. Aparecem no seu perfil público.">
-                                    <Field label="Site" type="url" value={formData.website} onChange={update("website")} placeholder="https://" autoComplete="url" />
-                                    {!isClient && (
-                                        <div className="grid gap-4 sm:grid-cols-2">
-                                            <Field label="GitHub" type="url" value={formData.github} onChange={update("github")} placeholder="https://github.com/usuario" />
-                                            <Field label="LinkedIn" type="url" value={formData.linkedin} onChange={update("linkedin")} placeholder="https://linkedin.com/in/usuario" />
-                                        </div>
-                                    )}
-                                    <Field label="X (Twitter)" value={formData.twitter} onChange={update("twitter")} placeholder="@usuario" />
+                                {!isClient && ownUserId && (
+                                    <Section title="Meus sites publicados" description="Sites seus aprovados no marketplace e na vitrine. Aparecem no seu perfil público.">
+                                        <DeveloperSitesGallery developerId={ownUserId} emptyText="Você ainda não publicou nenhum site." />
+                                    </Section>
+                                )}
+
+                                <Section title="Redes sociais" description="Opcional. Aparecem no seu perfil público.">
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                        {SOCIAL_KEYS.map(key => (
+                                            <Field key={key} label={SOCIAL_META[key].label} value={formData[key]} onChange={update(key)} placeholder={SOCIAL_META[key].placeholder} autoComplete="off" />
+                                        ))}
+                                    </div>
                                 </Section>
                             </div>
 
@@ -824,14 +867,16 @@ export default function ProfilePage() {
                                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                                     {likedProjects.map((proj, index) => (
                                         <motion.div key={favoriteIdentity(proj)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { delay: Math.min(index, 8) * 0.03 } }} className="group">
-                                            <div className="aspect-[16/10] overflow-hidden rounded-xl border border-surface-border bg-foreground/[0.03]">
+                                            <button type="button" onClick={() => setQuickView({ id: proj.id, source: proj.catalog_source === "marketplace_templates" ? "marketplace_template" : "project" })} className="block w-full cursor-pointer text-left">
+                                            <div className="aspect-[16/10] overflow-hidden rounded-xl border border-surface-border bg-foreground/[0.03] transition-colors group-hover:border-foreground/25">
                                                 {proj.cover_url ? (
                                                     <ProgressiveImage src={proj.cover_url} alt={proj.name} className="h-full w-full object-contain" />
                                                 ) : (
                                                     <div className="flex h-full items-center justify-center text-2xl font-semibold uppercase text-foreground/10">{proj.name.substring(0, 2)}</div>
                                                 )}
                                             </div>
-                                            <h4 className="mt-2.5 truncate text-sm font-medium">{proj.name}</h4>
+                                            <h4 className="mt-2.5 truncate text-sm font-medium transition-colors group-hover:text-accent">{proj.name}</h4>
+                                            </button>
                                         </motion.div>
                                     ))}
                                 </div>
@@ -951,6 +996,7 @@ export default function ProfilePage() {
                 )}
             </AnimatePresence>
         </div>
+        <ProductQuickView target={quickView} onClose={() => setQuickView(null)} />
         </MotionConfig>
     );
 }
