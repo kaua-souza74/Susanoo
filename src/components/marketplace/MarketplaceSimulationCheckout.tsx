@@ -36,6 +36,8 @@ export function MercadoPagoBadge({ className = "" }: { className?: string }) {
 }
 
 const SANDBOX_AMOUNT_IN_CENTS = 5_000;
+// Abaixo disso a API do Mercado Pago não oferece nenhuma forma de pagamento com cartão.
+const CARD_MIN_AMOUNT_IN_CENTS = 50;
 const PIX_POLL_MS = 5_000;
 
 type RealPayment = { isSandbox: boolean; brickDiagnosticsEnabled: boolean };
@@ -276,7 +278,12 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
                     {real && method === "pix" && pixOrder && (
                       <PixPanel order={pixOrder} copied={copied} onCopy={() => void copyPix()} amount={money(chargeCents)} />
                     )}
-                    {real && method === "card" && payment && (
+                    {real && method === "card" && payment && chargeCents < CARD_MIN_AMOUNT_IN_CENTS && (
+                      <p role="status" className="mt-4 rounded-2xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3 text-[13px] text-amber-200/90">
+                        O cartão aceita compras a partir de {money(CARD_MIN_AMOUNT_IN_CENTS)}. Para este valor, pague com Pix.
+                      </p>
+                    )}
+                    {real && method === "card" && payment && chargeCents >= CARD_MIN_AMOUNT_IN_CENTS && (
                       <div className="mt-4">
                         <MercadoPagoCardBrick
                           compact
