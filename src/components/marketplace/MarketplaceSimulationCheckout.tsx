@@ -428,7 +428,7 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
 
                 <div className="space-y-2.5 border-t border-surface-border bg-background/40 p-5">
                   <MercadoPagoBadge />
-                  <span className="flex items-center gap-1.5 text-xs text-foreground/60"><RotateCcw className="h-3 w-3" /> Garantia de 7 dias</span>
+                  <span className="flex items-center gap-1.5 text-xs text-foreground/60"><RotateCcw className="h-3 w-3" /> 7 dias de suporte</span>
                   <span className="flex items-center gap-1.5 text-xs text-foreground/60"><MessageSquareText className="h-3 w-3" /> Suporte pelo chat durante todo o projeto</span>
                 </div>
               </motion.div>

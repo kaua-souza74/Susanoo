@@ -4,7 +4,6 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { SiteNavbar } from "@/components/SiteNavbar";
 import { CartProvider } from "@/components/CartContext";
 import { CartSidebar } from "@/components/CartSidebar";
-import AdminSessionSync from "@/components/admin/AdminSessionSync";
 import ScrollGlide from "@/components/ui/scroll-glide";
 import { MotionPreferencesProvider } from "@/components/motion-preferences";
 
@@ -28,7 +27,6 @@ export default function RootLayout({
     <html lang="pt-BR" className="dark" suppressHydrationWarning>
       <body className="antialiased min-h-screen flex flex-col bg-background text-foreground" suppressHydrationWarning>
         <CartProvider>
-          <AdminSessionSync />
           <MotionPreferencesProvider>
             <ThemeProvider>
               <ScrollGlide />
