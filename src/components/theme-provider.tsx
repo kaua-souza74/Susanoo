@@ -42,8 +42,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       } catch { /* The switch remains usable when browser storage is blocked. */ }
       setTheme(initial);
       try {
-        const storedAccent = localStorage.getItem("susanoo-accent");
-        if (storedAccent && (ACCENTS as readonly string[]).includes(storedAccent)) setAccentState(storedAccent as Accent);
+        // A escolha de cor de destaque saiu das Configurações: todos voltam ao padrão.
+        localStorage.removeItem("susanoo-accent");
       } catch { /* Fica a cor padrão. */ }
       setMounted(true);
     });

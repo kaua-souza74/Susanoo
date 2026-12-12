@@ -17,7 +17,13 @@ import { Logo } from "@/components/logo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useScroll, useTransform } from "framer-motion";
-import { ShaderAnimation } from "@/components/ui/shader-animation";
+import dynamic from "next/dynamic";
+
+// Three.js só é carregado no navegador, fora do HTML inicial da home.
+const ShaderAnimation = dynamic(
+  () => import("@/components/ui/shader-animation").then((m) => m.ShaderAnimation),
+  { ssr: false, loading: () => null },
+);
 import FlipText from "@/components/FlipText";
 
 const EXPERIENCE_PHRASES = [

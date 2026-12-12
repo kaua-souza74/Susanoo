@@ -9,7 +9,7 @@ export function ShaderAnimation() {
     camera: THREE.Camera;
     scene: THREE.Scene;
     renderer: THREE.WebGLRenderer;
-    uniforms: any;
+    uniforms: Record<string, THREE.IUniform>;
     animationId: number;
   } | null>(null);
 
@@ -71,8 +71,9 @@ export function ShaderAnimation() {
     const mesh = new THREE.Mesh(geometry, material);
     scene.add(mesh);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(window.devicePixelRatio);
+    // Limita a densidade de pixels: o shader é caro por pixel e o fundo tem opacidade baixa.
+    const renderer = new THREE.WebGLRenderer({ antialias: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1));
 
     container.appendChild(renderer.domElement);
 
@@ -89,16 +90,37 @@ export function ShaderAnimation() {
     onWindowResize();
     window.addEventListener("resize", onWindowResize, false);
 
-    // Animation loop
-    const animate = () => {
-      const animationId = requestAnimationFrame(animate);
+    // Animation loop. Pausa quando o hero sai da tela e não anima se o usuário pede movimento reduzido.
+    let frame = 0;
+    let running = false;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const render = () => {
       uniforms.time.value += 0.05;
       renderer.render(scene, camera);
-
-      if (sceneRef.current) {
-        sceneRef.current.animationId = animationId;
-      }
     };
+
+    const tick = () => {
+      render();
+      frame = requestAnimationFrame(tick);
+    };
+
+    const start = () => {
+      if (running) return;
+      running = true;
+      frame = requestAnimationFrame(tick);
+    };
+
+    const stop = () => {
+      running = false;
+      cancelAnimationFrame(frame);
+    };
+
+    const visibilityObserver = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !reduceMotion) start();
+      else stop();
+    });
+    visibilityObserver.observe(container);
 
     // Store scene references for cleanup
     sceneRef.current = {
@@ -109,15 +131,16 @@ export function ShaderAnimation() {
       animationId: 0,
     };
 
-    // Start animation
-    animate();
+    // Quadro único para movimento reduzido; senão a animação roda enquanto estiver visível.
+    if (reduceMotion) render();
 
     // Cleanup function
     return () => {
       window.removeEventListener("resize", onWindowResize);
+      visibilityObserver.disconnect();
+      stop();
 
       if (sceneRef.current) {
-        cancelAnimationFrame(sceneRef.current.animationId);
 
         if (container && sceneRef.current.renderer.domElement) {
           container.removeChild(sceneRef.current.renderer.domElement);

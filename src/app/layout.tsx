@@ -6,6 +6,7 @@ import { CartProvider } from "@/components/CartContext";
 import { CartSidebar } from "@/components/CartSidebar";
 import ScrollGlide from "@/components/ui/scroll-glide";
 import { MotionPreferencesProvider } from "@/components/motion-preferences";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
 
 export const metadata: Metadata = {
@@ -33,6 +34,7 @@ export default function RootLayout({
               <SiteNavbar />
               <CartSidebar />
               {children}
+              <SpeedInsights />
             </ThemeProvider>
           </MotionPreferencesProvider>
         </CartProvider>

@@ -158,6 +158,8 @@ export async function POST(request: Request) {
                 id: "pix",
                 type: "bank_transfer",
               },
+              // Mínimo aceito pelo Mercado Pago. A tela cancela a ordem antes, aos 5 minutos.
+              expiration_time: "PT30M",
             },
           ],
         },
