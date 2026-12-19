@@ -4,6 +4,7 @@ import type { MercadoPagoOrderSnapshot } from "./order-snapshot";
 import { isServiceId, type ServiceId } from "./services";
 import {
   canApplyPaymentStatus,
+  isPaymentInDispute,
   type PaymentStatus,
 } from "./status";
 import { getSupabaseAdminClient } from "./supabase-admin";
@@ -155,7 +156,16 @@ export async function syncPaymentOrderFromProvider(
   snapshot: MercadoPagoOrderSnapshot,
 ): Promise<PaymentOrder> {
   const synced = await applyProviderSnapshot(paymentOrder, snapshot);
+  const inDispute = synced.status === "approved"
+    && isPaymentInDispute(snapshot.providerStatus, snapshot.providerStatusDetail);
+  if (synced.status === "refunded" || inDispute) {
+    // Estorno, chargeback ou contestação: o comprador perde o download e a venda sai do saldo do desenvolvedor.
+    await setPurchasesAccess(synced.id, synced.status === "refunded" ? "refunded" : "disputed");
+    return synced;
+  }
   if (synced.status === "approved") {
+    // Contestação resolvida a favor do vendedor: o acesso volta.
+    await setPurchasesAccess(synced.id, "completed");
     try {
       await fulfillMarketplaceCartOrder(synced);
     } catch (error) {
@@ -170,6 +180,22 @@ export async function syncPaymentOrderFromProvider(
     }
   }
   return synced;
+}
+
+async function setPurchasesAccess(paymentOrderId: string, status: "completed" | "disputed" | "refunded") {
+  const supabase = getSupabaseAdminClient();
+  // refunded é final; completed só volta a partir de disputed.
+  const from = status === "completed" ? ["disputed"] : status === "disputed" ? ["completed"] : ["completed", "disputed", "pending"];
+  const { error } = await supabase
+    .from("marketplace_purchases")
+    .update({ status })
+    .eq("payment_order_id", paymentOrderId)
+    .in("status", from);
+  if (error) {
+    console.error(JSON.stringify({ route: "payment-orders", stage: "purchase_access_update_failed", order_id: paymentOrderId, status }));
+    // Sem 2xx o Mercado Pago reenvia o webhook e a revogação é tentada de novo.
+    throw new PaymentOrderPersistenceError();
+  }
 }
 
 async function applyProviderSnapshot(

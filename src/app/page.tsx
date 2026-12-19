@@ -1,22 +1,20 @@
 "use client";
 import { useState, useRef } from "react";
-import { 
-  ArrowRight, 
-  ArrowDown,
-  MessageSquare, 
-  Zap, 
-  Shield, 
-  Rocket,
-  Monitor,
-  BadgeCheck,
+import {
+  ArrowRight,
+  CreditCard,
+  Eye,
+  LifeBuoy,
+  MessagesSquare,
+  LayoutTemplate,
+  PencilRuler,
   ChevronDown,
   ChevronUp,
+  Code2,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
 import { Logo } from "@/components/logo";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useScroll, useTransform } from "framer-motion";
 import dynamic from "next/dynamic";
 
 // Three.js só é carregado no navegador, fora do HTML inicial da home.
@@ -24,260 +22,217 @@ const ShaderAnimation = dynamic(
   () => import("@/components/ui/shader-animation").then((m) => m.ShaderAnimation),
   { ssr: false, loading: () => null },
 );
-import FlipText from "@/components/FlipText";
 
-const EXPERIENCE_PHRASES = [
-  "Clareza em cada etapa.",
-  "Tecnologia que gera confiança.",
-  "Do primeiro contato ao site no ar.",
+const CLIENT_SIGNUP = "/register?role=client";
+
+const GUARANTEES = [
+  { icon: CreditCard, text: "Pix ou cartão, com pagamento processado pelo Mercado Pago" },
+  { icon: Eye, text: "Revisão com você antes de publicar" },
+  { icon: LifeBuoy, text: "7 dias de suporte após a entrega" },
+  { icon: MessagesSquare, text: "Painel com etapas e chat com quem faz seu site" },
 ] as const;
 
+const STEPS = [
+  ["Entendemos o que você precisa", "Objetivo, público e referências."],
+  ["Você aprova o plano", "O que será feito, o investimento e o prazo."],
+  ["Você acompanha de perto", "Andamento, chat e comentários pelo painel."],
+  ["Seu site vai ao ar", "Depois da sua revisão."],
+] as const;
+
+const FAQ = [
+  {
+    q: "Quanto custa um site?",
+    a: "Modelos prontos a partir de [R$ ___]. Sites sob medida a partir de [R$ ___], com o valor final definido no plano que você aprova antes de começar.",
+  },
+  {
+    q: "Preciso ter domínio e hospedagem?",
+    a: "[Explicar o que a Susanoo faz e o que fica com o cliente.]",
+  },
+  {
+    q: "Como acompanho meu projeto?",
+    a: "Depois que o pagamento for confirmado, você acompanha as etapas pelo seu painel. Ali, pode consultar o cronograma, as tarefas e o que já foi concluído.",
+  },
+  {
+    q: "Como posso pagar?",
+    a: "Você pode pagar por Pix ou cartão de crédito. A confirmação do Pix libera o projeto automaticamente. As opções disponíveis aparecem no checkout.",
+  },
+  {
+    q: "Como falo com quem está desenvolvendo meu site?",
+    a: "Abra o Chat no painel do cliente para conversar com o profissional responsável e tirar dúvidas durante o projeto.",
+  },
+  {
+    q: "Meu site vai aparecer no Google?",
+    a: "Podemos estruturar o site com boas práticas de SEO, como títulos claros e informações organizadas. Isso ajuda o Google a entender suas páginas, mas não garante uma posição específica nos resultados.",
+  },
+] as const;
+
+const primaryButton =
+  "group inline-flex items-center justify-center gap-2 rounded-2xl bg-accent px-8 py-4 text-base font-black text-white shadow-[0_20px_40px_-15px_rgba(168,85,247,0.5)] transition-all hover:scale-[1.03] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white md:text-lg";
+
 export default function Home() {
-  const router = useRouter();
   const targetRef = useRef(null);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
-  const { scrollYProgress } = useScroll({
-    target: targetRef,
-    offset: ["start start", "end start"]
-  });
-
+  const { scrollYProgress } = useScroll({ target: targetRef, offset: ["start start", "end start"] });
   const opacity = useTransform(scrollYProgress, [0, 0.5], [1, 0]);
-  const scale = useTransform(scrollYProgress, [0, 0.5], [1, 0.9]);
-  const y = useTransform(scrollYProgress, [0, 0.5], [0, 100]);
+  const y = useTransform(scrollYProgress, [0, 0.5], [0, 80]);
 
   return (
     <div className="min-h-screen bg-background text-foreground transition-colors selection:bg-accent selection:text-white">
-      {/* Navbar moved to layout.tsx */}
-
-      {/* Hero Section */}
-      <section ref={targetRef} className="sticky top-0 h-screen w-full flex flex-col items-center justify-center overflow-hidden z-0 px-4 md:px-6">
+      {/* Hero */}
+      <section ref={targetRef} className="sticky top-0 z-0 flex h-screen w-full flex-col items-center justify-center overflow-hidden px-4 md:px-6">
         <div className="absolute inset-0 z-0 opacity-40">
-           <ShaderAnimation />
+          <ShaderAnimation />
         </div>
+        {/* Escurece o centro para manter o texto legível sobre a animação. */}
+        <div className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.65)_0%,rgba(0,0,0,0.2)_60%,transparent_100%)]" aria-hidden="true" />
 
-        <motion.div style={{ opacity, scale, y }} className="relative z-10 w-full max-w-7xl mx-auto text-center">
-          
-
-          <motion.h1 
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.2 }}
-            className="text-4xl sm:text-6xl md:text-8xl lg:text-[10rem] font-black tracking-tighter leading-none mb-6 md:mb-8 uppercase italic"
-          >
-            SUSANOO
-          </motion.h1>
-
-          <motion.p 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.4 }}
-            className="max-w-2xl mx-auto text-sm md:text-xl font-bold text-foreground/40 leading-relaxed mb-8 md:mb-10 px-2 md:px-4 italic"
-          >
-            Você conta o que seu negócio precisa. A Susanoo ajuda a planejar, criar e publicar seu site, com acompanhamento em cada etapa.
-          </motion.p>
-
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.6 }}
-            className="flex flex-col sm:flex-row items-center justify-center gap-4 md:gap-8 relative z-50 px-4"
-          >
-            <button 
-              onClick={() => router.push('/register?role=client')}
-              className="w-full sm:w-auto group bg-accent text-white font-black text-base md:text-xl px-8 py-5 md:px-14 md:py-8 rounded-2xl md:rounded-[3rem] hover:scale-105 md:hover:scale-110 md:hover:-rotate-2 active:scale-95 transition-all shadow-[0_20px_40px_-15px_rgba(168,85,247,0.5)] flex flex-col items-center justify-center gap-1 md:gap-2 relative z-[60] cursor-pointer"
-            >
-              <span className="flex items-center gap-2">Quero criar meu site <ArrowRight className="w-5 h-5 md:w-7 md:h-7 group-hover:translate-x-2 transition-transform" /></span>
-              <span className="text-xs md:text-sm font-medium opacity-80 font-normal normal-case">Encontre um site pronto ou conte o que você precisa.</span>
-            </button>
-            <button 
-              onClick={() => router.push('/register?role=developer')}
-              className="w-full sm:w-auto group bg-surface/80 border-2 border-surface-border text-foreground font-black text-base md:text-xl px-8 py-5 md:px-14 md:py-8 rounded-2xl md:rounded-[3rem] hover:bg-white hover:text-black hover:scale-105 md:hover:scale-110 md:hover:rotate-2 transition-all flex flex-col items-center justify-center gap-1 md:gap-2 backdrop-blur-3xl shadow-2xl relative z-[60] cursor-pointer"
-            >
-              <span className="flex items-center gap-2"><Monitor className="w-5 h-5 md:w-6 md:h-6 text-accent group-hover:text-black transition-colors" /> Sou desenvolvedor</span>
-              <span className="text-xs md:text-sm font-medium opacity-80 font-normal normal-case">Apresente seu trabalho e encontre projetos pela plataforma.</span>
-            </button>
-          </motion.div>
+        <motion.div style={{ opacity, y }} className="relative z-10 mx-auto w-full max-w-4xl text-center">
+          <p className="mb-5 inline-block rounded-full border border-accent/30 bg-accent/10 px-4 py-1.5 text-xs font-black uppercase tracking-[0.2em] text-violet-300">
+            Sites para pequenos negócios
+          </p>
+          <h1 className="mb-6 text-4xl font-black leading-[1.02] tracking-tighter text-white sm:text-5xl md:text-7xl">
+            Seu negócio com um site profissional, e você acompanha cada etapa.
+          </h1>
+          <p className="mx-auto mb-9 max-w-2xl text-base font-semibold leading-relaxed text-white/80 md:text-xl">
+            Escolha um modelo pronto ou conte o que você precisa. A Susanoo cuida do site e você acompanha tudo pelo painel.
+          </p>
+          <div className="flex flex-col items-center gap-4">
+            <Link href={CLIENT_SIGNUP} className={primaryButton}>
+              Quero meu site <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
+            </Link>
+            <p className="text-sm font-medium text-white/70">Criar conta é grátis. Você só paga depois de aprovar o que vai ser feito.</p>
+            <Link href="/marketplace" className="text-sm font-black text-violet-300 underline-offset-4 hover:underline">
+              Ver modelos de site
+            </Link>
+          </div>
         </motion.div>
 
-        {/* Selo de Rolar para Baixo */}
-        <div 
-          onClick={() => window.scrollTo({ top: window.innerHeight + 50, behavior: 'smooth' })}
-          className="absolute bottom-10 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center justify-center cursor-pointer group"
-        >
-          <div className="w-20 h-20 md:w-24 md:h-24 bg-black border border-surface-border text-white rounded-full flex items-center justify-center relative shadow-2xl transition-all duration-300 group-hover:scale-105 active:scale-95 group-hover:border-accent/40">
-            <svg viewBox="0 0 100 100" className="w-full h-full animate-[spin_12s_linear_infinite]">
-              <path id="circlePath" d="M 50, 50 m -35, 0 a 35,35 0 1,1 70,0 a 35,35 0 1,1 -70,0" fill="none" />
-              <text fill="white" className="text-[8px] font-black uppercase tracking-[0.22em] fill-current">
-                <textPath href="#circlePath" startOffset="0%">ROLE PARA BAIXO • ROLE PARA BAIXO • </textPath>
-              </text>
-            </svg>
-            <div className="absolute inset-0 flex items-center justify-center">
-              <ArrowDown className="w-4 h-4 md:w-5 md:h-5 text-white animate-bounce" />
-            </div>
-          </div>
-        </div>
-
-        <motion.div style={{ y: useTransform(scrollYProgress, [0, 1], [0, -400]) }} className="absolute top-[20%] -left-32 w-[600px] h-[600px] bg-accent/10 rounded-full blur-[140px] pointer-events-none" />
+        <p className="absolute bottom-8 left-0 right-0 z-10 px-4 text-center text-sm font-medium text-white/70">
+          Você desenvolve sites?{" "}
+          <Link href="/sou-desenvolvedor" className="font-black text-white underline underline-offset-4 hover:text-violet-300">
+            Conheça a rede Susanoo
+          </Link>
+        </p>
       </section>
 
-      <section 
-        className="relative z-10 border-t border-surface-border bg-background px-4 py-16 md:px-6 md:py-24 shadow-[0_-30px_60px_rgba(0,0,0,0.95)]"
-      >
-        <div className="mx-auto max-w-7xl">
-          <div className="mb-10 text-center md:mb-14 md:text-left">
-            <p className="mb-3 text-xs font-black uppercase tracking-[0.24em] text-accent">A experiência Susanoo</p><h2 className="text-3xl font-black uppercase italic tracking-tighter md:text-5xl">Um processo claro, do começo à publicação.</h2>
-          </div>
-          <div className="grid grid-cols-1 divide-y divide-surface-border rounded-[1.75rem] border border-surface-border bg-background md:grid-cols-3 md:divide-x md:divide-y-0">
-            {[["Atendimento", "Conversa direta durante o projeto"], ["Projeto", "Etapas acompanhadas pelo painel"], ["Publicação", "Da primeira conversa ao site no ar"]].map(([label, value]) => <div key={label} className="flex items-center justify-center gap-3 px-6 py-5 text-center"><BadgeCheck className="h-5 w-5 shrink-0 text-accent" /><span><span className="block text-xs font-black uppercase tracking-wider text-foreground/40">{label}</span><span className="text-sm font-black">{value}</span></span></div>)}
-          </div>
-        </div>
+      {/* Faixa de garantias */}
+      <section className="relative z-10 border-t border-surface-border bg-background px-4 py-10 shadow-[0_-30px_60px_rgba(0,0,0,0.95)] md:px-6 md:py-14">
+        <ul className="mx-auto grid max-w-7xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {GUARANTEES.map(({ icon: Icon, text }) => (
+            <li key={text} className="flex items-center gap-3 rounded-2xl border border-surface-border bg-surface/40 p-5">
+              <Icon className="h-6 w-6 shrink-0 text-accent" aria-hidden="true" />
+              <span className="text-sm font-bold leading-snug text-foreground/85">{text}</span>
+            </li>
+          ))}
+        </ul>
       </section>
 
-      {/* Features Section */}
-      <section id="features" className="py-20 md:py-40 px-4 md:px-6 bg-background relative z-10 border-t border-surface-border">
-        <div className="max-w-7xl mx-auto">
-          <div className="mb-16 md:mb-24 px-2 md:px-4 text-center md:text-left">
-            <h2 className="text-3xl md:text-5xl lg:text-7xl font-black tracking-tighter mb-6 md:mb-8 bg-gradient-to-br from-foreground to-foreground/40 bg-clip-text text-transparent italic leading-tight uppercase">
-              Seu site, do planejamento à publicação
-            </h2>
-            <p className="text-base md:text-xl text-foreground/40 font-bold max-w-2xl leading-relaxed italic border-l-4 border-accent pl-4 md:pl-8">
-              Você acompanha o que está sendo feito, conversa com a equipe e sabe qual é o próximo passo até a publicação do seu site.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-8 h-auto px-2 md:px-4">
-             {/* Card 1: Comunicação */}
-             <div className="md:col-span-2 md:row-span-2 bg-surface/30 backdrop-blur-3xl border border-surface-border rounded-3xl md:rounded-[3.5rem] p-6 md:p-16 flex flex-col justify-between overflow-hidden relative shadow-3xl">
-                <div className="absolute top-0 right-0 w-full h-full bg-gradient-to-br from-accent/10 to-transparent opacity-0 transition-all duration-700" />
-                <div className="relative z-10">
-                  <div className="w-12 h-12 md:w-20 md:h-20 bg-accent/10 rounded-xl md:rounded-[2.5rem] flex items-center justify-center mb-6 md:mb-10 border border-accent/20">
-                     <MessageSquare className="w-6 h-6 md:w-10 md:h-10 text-accent" />
-                  </div>
-                  <h3 className="text-2xl md:text-4xl lg:text-5xl font-black tracking-tighter mb-4 md:mb-6 leading-tight uppercase">Você sabe o que está acontecendo.</h3>
-                  <p className="text-sm md:text-lg lg:text-xl text-foreground/55 font-bold leading-relaxed italic">
-                    Acompanhe o andamento pelo painel e converse com a equipe responsável pelo seu site. Se surgir uma dúvida, você sabe onde perguntar.
-                  </p>
-                </div>
-             </div>
-
-             {/* Card 2: Performance */}
-             <div className="md:col-span-1 bg-surface/30 backdrop-blur-3xl border border-surface-border rounded-3xl md:rounded-[3.5rem] p-6 md:p-12 flex flex-col items-start gap-6 md:gap-10 relative overflow-hidden transition-all hover:bg-surface/50 shadow-2xl">
-                <div className="shrink-0 w-16 h-16 md:w-24 md:h-24 bg-accent/10 rounded-2xl md:rounded-[2.5rem] flex items-center justify-center border border-accent/20">
-                   <Zap className="w-8 h-8 md:w-12 md:h-12 text-accent" />
-                </div>
-                <div>
-                   <h3 className="text-xl md:text-2xl font-black mb-2 md:mb-3 italic uppercase">Um site pensado para carregar bem</h3>
-                   <p className="text-sm md:text-base text-foreground/40 font-bold">Trabalhamos para que seu site abra com agilidade e funcione bem em diferentes telas.</p>
-                </div>
-             </div>
-
-             {/* Card 3: Publicação */}
-             <div className="md:col-span-1 bg-surface/30 backdrop-blur-3xl border border-surface-border rounded-3xl md:rounded-[3.5rem] p-6 md:p-12 overflow-hidden flex flex-col justify-between hover:border-accent/40 transition-colors shadow-xl">
-                <div className="shrink-0 w-12 h-12 md:w-16 md:h-16 bg-accent/10 rounded-xl md:rounded-2xl flex items-center justify-center border border-accent/20 mb-6 md:mb-10">
-                   <Rocket className="w-6 h-6 md:w-8 md:h-8 text-accent" />
-                </div>
-                <div>
-                   <h3 className="text-lg md:text-2xl font-black mb-2 uppercase italic tracking-tighter">Publicação com orientação</h3>
-                   <p className="text-[10px] md:text-xs font-black text-foreground/30 uppercase">Quando o site estiver pronto, ajudamos a colocá-lo no ar e explicamos os próximos passos.</p>
-                </div>
-             </div>
-
-             {/* Card 4: Segurança */}
-             <div className="md:col-span-1 bg-surface/30 backdrop-blur-3xl border border-surface-border rounded-3xl md:rounded-[3.5rem] p-6 md:p-12 overflow-hidden flex flex-col justify-between hover:border-accent/40 transition-colors shadow-xl">
-                <div className="shrink-0 w-12 h-12 md:w-16 md:h-16 bg-accent/10 rounded-xl md:rounded-2xl flex items-center justify-center border border-accent/20 mb-6 md:mb-10">
-                   <Shield className="w-6 h-6 md:w-8 md:h-8 text-accent" />
-                </div>
-                <div>
-                   <h3 className="text-lg md:text-2xl font-black mb-2 uppercase italic tracking-tighter">Revisão antes de publicar</h3>
-                   <p className="text-[10px] md:text-xs font-black text-foreground/30 uppercase">Revisamos os detalhes do projeto com você para alinhar o que está pronto antes de colocar o site no ar.</p>
-                </div>
-             </div>
-
-             {/* Card 5: Suporte */}
-             <div className="md:col-span-2 bg-foreground text-background rounded-3xl md:rounded-[3.5rem] p-6 md:p-12 flex flex-col justify-between overflow-hidden relative shadow-[0_30px_60px_-10px_rgba(0,0,0,0.5)]">
-                <div className="absolute inset-0 bg-accent/20 rotate-12 translate-x-1/2 translate-y-1/2 rounded-full blur-[80px]" />
-                <div className="text-4xl md:text-6xl font-black text-accent mb-4 md:mb-auto relative z-10 origin-left">7 dias</div>
-                <div className="relative z-10 font-bold text-lg md:text-2xl uppercase tracking-tighter leading-none italic mb-4">
-                   Suporte após a entrega.
-                </div>
-                <p className="text-sm md:text-base text-background/80 relative z-10 font-bold">Nesse período, você pode pedir ajuda com dúvidas e ajustes iniciais, sem custo adicional.</p>
-             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Social Proof */}
-      <section className="relative z-10 overflow-hidden bg-[#070707] px-4 py-20 text-white md:px-6 md:py-28">
-        <div className="pointer-events-none absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/20 blur-[110px]" aria-hidden="true" />
-        <div className="relative mx-auto max-w-5xl text-center">
-          <div className="rounded-[2rem] bg-white/[0.035] px-5 py-10 ring-1 ring-inset ring-white/10 sm:px-10 md:py-14">
-            <p className="mb-5 text-[10px] font-black uppercase tracking-[0.28em] text-white/35">A experiência Susanoo</p>
-            <FlipText phrases={EXPERIENCE_PHRASES} className="text-3xl font-black uppercase italic leading-[0.95] tracking-[-0.045em] sm:text-4xl md:text-5xl" />
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ Section */}
-      <section className="py-20 md:py-32 px-4 md:px-6 bg-background relative z-10 border-t border-surface-border">
-        <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-5xl font-black tracking-tighter mb-4 uppercase italic">
-              Dúvidas Frequentes
-            </h2>
-            <p className="text-base md:text-lg text-foreground/40 font-bold max-w-xl mx-auto italic">
-              Tem dúvidas sobre o andamento do projeto, pagamentos ou suporte? Veja as respostas mais comuns.
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-3.5 mb-10">
+      {/* Dois jeitos de ter seu site */}
+      <section id="como-comecar" className="relative z-10 bg-background px-4 py-20 md:px-6 md:py-28">
+        <div className="mx-auto max-w-6xl">
+          <h2 className="mb-10 text-center text-3xl font-black tracking-tighter md:mb-14 md:text-5xl">Escolha como quer começar</h2>
+          <div className="grid gap-5 md:grid-cols-2">
             {[
               {
-                q: "Como acompanho meu projeto?",
-                a: "Depois que o pagamento for confirmado, você acompanha as etapas pelo seu painel. Ali, pode consultar o cronograma, as tarefas e o que já foi concluído."
+                icon: LayoutTemplate,
+                title: "Modelo pronto",
+                text: "Um site já desenhado para o seu tipo de negócio. Você troca textos, fotos e cores e publica mais rápido.",
+                price: "A partir de [R$ ___]",
+                cta: "Ver modelos",
+                href: "/marketplace",
               },
               {
-                q: "Como posso pagar?",
-                a: "Você pode pagar por Pix ou cartão de crédito. A confirmação do Pix libera o projeto automaticamente. As opções disponíveis aparecem no checkout."
+                icon: PencilRuler,
+                title: "Site sob medida",
+                text: "Conte seu objetivo e receba um plano com prazo e investimento antes de começar. Prazo mínimo de 7 dias.",
+                price: "A partir de [R$ ___]",
+                cta: "Pedir orçamento",
+                href: CLIENT_SIGNUP,
               },
-              {
-                q: "Como falo com quem está desenvolvendo meu site?",
-                a: "Abra o Chat no painel do cliente para conversar com o profissional responsável e tirar dúvidas durante o projeto."
-              },
-              {
-                q: "Meu site vai aparecer no Google?",
-                a: "Podemos estruturar o site com boas práticas de SEO, como títulos claros e informações organizadas. Isso ajuda o Google a entender suas páginas, mas não garante uma posição específica nos resultados."
-              }
-            ].map((item, idx) => {
+            ].map(({ icon: Icon, title, text, price, cta, href }) => (
+              <article key={title} className="flex flex-col rounded-[2rem] border border-surface-border bg-surface/30 p-7 md:p-10">
+                <Icon className="mb-6 h-10 w-10 text-accent" aria-hidden="true" />
+                <h3 className="mb-3 text-2xl font-black tracking-tight md:text-3xl">{title}</h3>
+                <p className="mb-6 text-base font-medium leading-relaxed text-foreground/70">{text}</p>
+                <p className="mb-8 text-lg font-black text-foreground">{price}</p>
+                <Link href={href} className="group mt-auto inline-flex w-fit items-center gap-2 rounded-xl border border-surface-border px-5 py-3 text-sm font-black transition-colors hover:border-accent hover:text-accent">
+                  {cta} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </Link>
+              </article>
+            ))}
+          </div>
+          <p className="mt-8 text-center text-sm font-medium text-foreground/65">
+            Não sabe qual escolher? Comece pelo pedido sob medida e a gente indica o melhor caminho.
+          </p>
+        </div>
+      </section>
+
+      {/* Como funciona */}
+      <section id="como-funciona" className="relative z-10 border-t border-surface-border bg-background px-4 py-20 md:px-6 md:py-28">
+        <div className="mx-auto max-w-6xl">
+          <h2 className="mb-10 text-center text-3xl font-black tracking-tighter md:mb-14 md:text-5xl">Do primeiro contato ao site no ar</h2>
+          <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {STEPS.map(([title, text], index) => (
+              <li key={title} className="rounded-[1.75rem] border border-surface-border bg-surface/30 p-6">
+                <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-accent/15 text-sm font-black text-accent">{index + 1}</span>
+                <h3 className="mb-2 text-lg font-black">{title}</h3>
+                <p className="text-sm font-medium text-foreground/65">{text}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-8 text-center">
+            <Link href="/tutorial" className="group inline-flex items-center gap-2 text-sm font-black text-accent hover:opacity-80">
+              Ver o passo a passo completo <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Para desenvolvedores */}
+      <section className="relative z-10 bg-foreground px-4 py-16 text-background md:px-6 md:py-20">
+        <div className="mx-auto flex max-w-6xl flex-col gap-8 md:flex-row md:items-center md:justify-between">
+          <div>
+            <Code2 className="mb-4 h-9 w-9 text-accent" aria-hidden="true" />
+            <h2 className="mb-4 text-3xl font-black tracking-tighter md:text-4xl">Você desenvolve sites? Encontre clientes aqui.</h2>
+            <ul className="flex flex-col gap-1.5 text-base font-semibold text-background/75 md:flex-row md:gap-6">
+              <li>Perfil com portfólio e especialidades</li>
+              <li>Pedidos de pequenos negócios pela plataforma</li>
+              <li>Etapas e acordos registrados</li>
+            </ul>
+          </div>
+          <div className="flex shrink-0 flex-col items-start gap-3 md:items-end">
+            <Link href="/sou-desenvolvedor" className="group inline-flex items-center gap-2 rounded-2xl bg-background px-6 py-4 text-sm font-black text-foreground transition-transform hover:scale-[1.03]">
+              Conhecer a rede <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Link>
+            <Link href="/acordo-desenvolvedor" className="text-sm font-bold text-background/70 underline underline-offset-4 hover:text-background">
+              Ler o acordo do desenvolvedor
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section id="faq" className="relative z-10 border-t border-surface-border bg-background px-4 py-20 md:px-6 md:py-28">
+        <div className="mx-auto max-w-4xl">
+          <h2 className="mb-12 text-center text-3xl font-black tracking-tighter md:text-5xl">Dúvidas frequentes</h2>
+          <div className="mb-10 flex flex-col gap-3.5">
+            {FAQ.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <div
-                  key={idx}
-                  className={`bg-surface/40 backdrop-blur-md border border-surface-border rounded-2xl overflow-hidden transition-all duration-300 ${
-                    isOpen ? "shadow-md hover:border-accent/40" : "hover:border-foreground/10"
-                  }`}
-                >
+                <div key={item.q} className={`overflow-hidden rounded-2xl border border-surface-border bg-surface/40 transition-all duration-300 ${isOpen ? "shadow-md hover:border-accent/40" : "hover:border-foreground/10"}`}>
                   <button
+                    type="button"
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="w-full text-left p-5 flex items-center justify-between gap-4 font-black text-sm md:text-base text-foreground cursor-pointer"
+                    aria-expanded={isOpen}
+                    className="flex w-full cursor-pointer items-center justify-between gap-4 p-5 text-left text-sm font-black text-foreground md:text-base"
                   >
                     <span className={isOpen ? "text-accent" : ""}>{item.q}</span>
-                    {isOpen ? (
-                      <ChevronUp className="w-4 h-4 text-accent shrink-0" />
-                    ) : (
-                      <ChevronDown className="w-4 h-4 text-foreground/40 shrink-0" />
-                    )}
+                    {isOpen ? <ChevronUp className="h-4 w-4 shrink-0 text-accent" /> : <ChevronDown className="h-4 w-4 shrink-0 text-foreground/50" />}
                   </button>
                   <AnimatePresence initial={false}>
                     {isOpen && (
-                      <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.2, ease: "easeInOut" }}
-                      >
-                        <div className="px-5 pb-5 text-xs md:text-sm text-foreground/60 leading-relaxed border-t border-surface-border/50 pt-3.5 font-medium">
-                          {item.a}
-                        </div>
+                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2, ease: "easeInOut" }}>
+                        <div className="border-t border-surface-border/50 px-5 pb-5 pt-3.5 text-sm font-medium leading-relaxed text-foreground/70">{item.a}</div>
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -285,41 +240,39 @@ export default function Home() {
               );
             })}
           </div>
-
           <div className="text-center">
-            <button
-              onClick={() => router.push("/faq")}
-              className="group inline-flex items-center gap-2 text-xs font-black uppercase tracking-widest text-accent hover:opacity-80 transition-opacity cursor-pointer"
-            >
-              Ver todas as dúvidas no FAQ completo <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-            </button>
+            <Link href="/faq" className="group inline-flex items-center gap-2 text-xs font-black uppercase tracking-widest text-accent hover:opacity-80">
+              Ver todas as dúvidas <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* Partners / Trust Strip */}
-      <section className="relative z-10 py-12 md:py-24 px-6 border-y border-surface-border bg-foreground overflow-hidden">
-         <div className="max-w-7xl mx-auto text-center grayscale opacity-40 hover:grayscale-0 hover:opacity-100 transition-all duration-700">
-            <div className="text-2xl sm:text-3xl md:text-5xl font-black tracking-tighter cursor-default italic uppercase break-words leading-tight text-background">
-              SITES • E-COMMERCE • MARKETPLACE • DESIGN • DESENVOLVIMENTO • IA • SUSANOO
-            </div>
-         </div>
+      {/* Chamada final */}
+      <section className="relative z-10 border-t border-surface-border bg-background px-4 py-20 text-center md:px-6 md:py-28">
+        <h2 className="mb-8 text-3xl font-black tracking-tighter md:text-5xl">Vamos tirar seu site do papel?</h2>
+        <Link href={CLIENT_SIGNUP} className={primaryButton}>
+          Quero meu site <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
+        </Link>
+        <p className="mt-6 text-sm font-medium text-foreground/65">Prefere conversar antes? [canal de contato sem login, ex.: WhatsApp ou e-mail]</p>
       </section>
 
-      {/* Footer */}
-      <footer className="relative z-10 py-24 px-6 border-t border-surface-border bg-background">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex flex-col md:flex-row justify-between items-start gap-12 mb-20">
-             <div className="flex flex-col gap-6">
-                <Logo size="lg" />
-                <p className="text-foreground/40 font-bold max-w-sm italic">Exclusividade técnica e visual para marcas que não aceitam o comum.</p>
-             </div>
+      {/* Rodapé */}
+      <footer className="relative z-10 border-t border-surface-border bg-background px-6 py-16">
+        <div className="mx-auto max-w-7xl">
+          <div className="mb-12 flex flex-col gap-5">
+            <Logo size="lg" />
+            <p className="max-w-sm font-semibold text-foreground/65">Tecnologia para pequenos negócios terem presença profissional na internet.</p>
           </div>
-          <div className="pt-12 border-t border-surface-border flex flex-col sm:row justify-between items-center gap-6 text-center">
-            <div className="text-foreground/20 text-[10px] font-black uppercase tracking-[0.6em]">
+          <div className="flex flex-col items-center justify-between gap-6 border-t border-surface-border pt-10 text-center md:flex-row md:text-left">
+            <div className="text-[10px] font-black uppercase tracking-[0.4em] text-foreground/50">
               © {new Date().getFullYear()} Susanoo Operações Digitais.
             </div>
-            <nav aria-label="Documentos legais" className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs font-bold text-foreground/50">
+            <nav aria-label="Links do rodapé" className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs font-bold text-foreground/60">
+              <Link href="/marketplace" className="hover:text-accent">Modelos de site</Link>
+              <Link href="/tutorial" className="hover:text-accent">Como funciona</Link>
+              <Link href="/sou-desenvolvedor" className="hover:text-accent">Para desenvolvedores</Link>
+              <Link href="/faq" className="hover:text-accent">FAQ</Link>
               <Link href="/privacidade" className="hover:text-accent">Privacidade</Link>
               <Link href="/termos" className="hover:text-accent">Termos de serviço</Link>
               <Link href="/acordo-desenvolvedor" className="hover:text-accent">Acordo de desenvolvedor</Link>

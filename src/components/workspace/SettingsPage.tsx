@@ -5,18 +5,19 @@ import { useEffect, useState, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import type { User as AuthUser } from "@supabase/supabase-js";
 import { PageSkeleton } from "@/components/ui/skeleton";
-import { AlertCircle, ArrowUpRight, Bell, Check, CheckCircle2, Code2, Eye, EyeOff, Lock, LogOut, Mail, Monitor, Moon, Shield, Smartphone, Sparkles, Store, Sun, User } from "lucide-react";
+import { AlertCircle, ArrowUpRight, Bell, Check, CheckCircle2, Code2, Eye, EyeOff, Lock, LogOut, Mail, Monitor, Moon, Shield, Smartphone, Sparkles, Store, Sun, User, Wallet } from "lucide-react";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { getProfileAccountType } from "@/lib/commerce/account-role";
 import { PerformanceModePicker } from "@/components/motion-preferences";
 import { useTheme } from "@/components/theme-provider";
 import DeleteAccountDialog from "@/components/account/DeleteAccountDialog";
+import PayoutSettings from "@/components/workspace/PayoutSettings";
 
 
 export default function SettingsPage() {
     const [user, setUser] = useState<AuthUser | null>(null);
-    const [activeTab, setActiveTab] = useState<"profile" | "security" | "notifications" | "appearance" | "privacy">("profile");
+    const [activeTab, setActiveTab] = useState<"profile" | "security" | "notifications" | "appearance" | "privacy" | "payouts">("profile");
     const [loading, setLoading] = useState(true);
     const [accountType, setAccountType] = useState<"Comércio" | "Desenvolvedor">("Comércio");
     const [toast, setToast] = useState<{ type: "success" | "error" | "info"; msg: string } | null>(null);
@@ -242,6 +243,7 @@ export default function SettingsPage() {
         { key: "notifications", label: "Notificações", icon: Bell },
         { key: "appearance", label: "Aparência", icon: Sparkles },
         { key: "privacy", label: "Privacidade", icon: Lock },
+        ...(accountType === "Desenvolvedor" ? [{ key: "payouts" as const, label: "Recebimentos", icon: Wallet }] : []),
     ];
 
     const inputCls = "h-10 w-full rounded-lg bg-foreground/[0.05] px-3 text-sm outline-none ring-1 ring-transparent transition placeholder:text-foreground/45 focus:bg-foreground/[0.07] focus:ring-accent/40";
@@ -450,6 +452,8 @@ export default function SettingsPage() {
                             </div>
                         </section>
                     )}
+
+                    {activeTab === "payouts" && accountType === "Desenvolvedor" && <PayoutSettings inputCls={inputCls} />}
 
                     {activeTab === "privacy" && (
                         <section className="space-y-10">

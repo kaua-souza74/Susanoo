@@ -9,6 +9,7 @@ import {
 import { parseOrderRequest } from "../src/lib/mercadopago/order-input.ts";
 import {
   canApplyPaymentStatus,
+  isPaymentInDispute,
   normalizeMercadoPagoStatus,
 } from "../src/lib/mercadopago/status.ts";
 import {
@@ -26,6 +27,14 @@ test("normaliza os estados conhecidos e mantém desconhecidos como pending", () 
   assert.equal(normalizeMercadoPagoStatus("expired", "expired"), "cancelled");
   assert.equal(normalizeMercadoPagoStatus("refunded", "refunded"), "refunded");
   assert.equal(normalizeMercadoPagoStatus("future_status", "new_detail"), "pending");
+});
+
+test("chargeback revoga como estorno e mediação suspende o acesso", () => {
+  assert.equal(normalizeMercadoPagoStatus("charged_back", "charged_back"), "refunded");
+  assert.equal(normalizeMercadoPagoStatus("processed", "charged_back"), "refunded");
+  assert.equal(isPaymentInDispute("in_mediation", null), true);
+  assert.equal(isPaymentInDispute("processed", "in_mediation"), true);
+  assert.equal(isPaymentInDispute("processed", "accredited"), false);
 });
 
 test("repetição de status é idempotente e não regride estado terminal", () => {

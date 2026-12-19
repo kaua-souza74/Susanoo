@@ -15,7 +15,9 @@ export function normalizeMercadoPagoStatus(
   const status = providerStatus?.trim().toLowerCase();
   const detail = providerStatusDetail?.trim().toLowerCase();
 
+  // Chargeback é estorno forçado pelo banco do comprador: o acesso sai do mesmo jeito.
   if (status === "refunded" || detail === "refunded") return "refunded";
+  if (status === "charged_back" || detail === "charged_back") return "refunded";
   if (status === "canceled" || status === "cancelled" || status === "expired") {
     return "cancelled";
   }
@@ -42,4 +44,14 @@ export function canApplyPaymentStatus(
 
 export function isTerminalPaymentStatus(status: PaymentStatus): boolean {
   return status !== "pending";
+}
+
+/** Pagamento aprovado, mas em contestação no Mercado Pago: o acesso fica suspenso até a decisão. */
+export function isPaymentInDispute(
+  providerStatus: string | null | undefined,
+  providerStatusDetail: string | null | undefined,
+): boolean {
+  const status = providerStatus?.trim().toLowerCase();
+  const detail = providerStatusDetail?.trim().toLowerCase();
+  return status === "in_mediation" || detail === "in_mediation" || detail === "in_process_chargeback" || detail === "disputed";
 }
