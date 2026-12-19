@@ -1,73 +1,95 @@
 "use client";
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { Logo } from "@/components/logo";
-import { useRouter, usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
 
-export function SiteNavbar() {
-  const router = useRouter();
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { motion, useMotionValueEvent, useScroll } from "framer-motion";
+import { Menu, X } from "lucide-react";
+import { trackRouteChange } from "@/components/BackButton";
+import { Wordmark } from "@/components/wordmark";
+
+const NAV_LINKS = [
+  ["Como funciona", "/tutorial"],
+  ["Modelos", "/marketplace"],
+  ["Para desenvolvedores", "/sou-desenvolvedor"],
+  ["Dúvidas", "/faq"],
+] as const;
+
+const PUBLIC_PATHS = ["/", "/tutorial", "/faq", "/sou-desenvolvedor", "/termos", "/privacidade", "/acordo-desenvolvedor"];
+
+/** `always` mostra a barra fora das páginas públicas (vitrine aberta para visitantes). */
+export function SiteNavbar({ always = false }: { always?: boolean }) {
   const pathname = usePathname();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const anchor = useRef(0);
+  const { scrollY, scrollYProgress } = useScroll();
+
+  useEffect(() => trackRouteChange(pathname), [pathname]);
+
+  // Some ao descer e volta assim que a pessoa sobe.
+  useMotionValueEvent(scrollY, "change", (y) => {
+    if (y < 120) { anchor.current = y; setHidden(false); return; }
+    if (Math.abs(y - anchor.current) < 12) return;
+    setHidden(y > anchor.current);
+    anchor.current = y;
+  });
 
   useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileMenuOpen(false);
-    };
+    if (!open) return;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [mobileMenuOpen]);
+  }, [open]);
 
-  if (pathname !== "/" && pathname !== "/tutorial" && pathname !== "/faq") {
-    return null;
-  }
+  if (!always && !PUBLIC_PATHS.includes(pathname)) return null;
 
   return (
-    <nav className="fixed top-0 z-[100] w-full p-3 md:p-6" aria-label="Navegação principal">
-      <div className="max-w-7xl mx-auto flex items-center justify-between bg-surface/40 backdrop-blur-2xl border border-surface-border p-2.5 px-4 md:p-3 md:px-6 rounded-2xl md:rounded-3xl shadow-2xl hover:border-accent/20 transition-all duration-500">
-        <Link href="/" className="flex items-center cursor-pointer">
-          <Logo size="sm" />
+    <>
+    {/* Na vitrine quem rola é um painel interno, então a barra da página não se aplica. */}
+    {always ? null : <motion.div aria-hidden="true" style={{ scaleX: scrollYProgress }} className="pointer-events-none fixed inset-x-0 top-0 z-[101] h-[3px] origin-left bg-accent" />}
+    <nav
+      aria-label="Navegação principal"
+      className={`fixed inset-x-0 top-3 z-[100] mx-auto w-[calc(100%-1.5rem)] max-w-4xl transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] has-focus-visible:translate-y-0 ${hidden && !open ? "-translate-y-20" : "translate-y-0"}`}
+    >
+      <div className="flex h-12 items-center justify-between rounded-full border border-surface-border bg-background/85 pl-5 pr-1.5 backdrop-blur-xl">
+        <Link href="/" className="rounded-sm py-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
+          <Wordmark className="h-[9px]" />
         </Link>
-        <div className="hidden md:flex items-center gap-8">
-          <Link href="/" className="text-[13px] font-bold opacity-60 hover:opacity-100 transition-opacity uppercase tracking-widest">Página Inicial</Link>
-          <Link href="/tutorial" className="text-[13px] font-bold opacity-60 hover:opacity-100 transition-opacity uppercase tracking-widest">Como Funciona</Link>
-          <Link href="/faq" className="text-[13px] font-bold opacity-60 hover:opacity-100 transition-opacity uppercase tracking-widest">FAQ</Link>
-        </div>
-        <div className="flex items-center gap-2 md:gap-3">
-          <button
-            onClick={() => router.push('/login')}
-            className="hidden h-10 items-center rounded-2xl bg-foreground px-5 text-[11px] font-black text-background shadow-xl shadow-foreground/10 transition-all hover:scale-[1.03] active:scale-95 md:inline-flex"
-          >
-            ENTRAR
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((current) => !current)}
-            aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
-            aria-expanded={mobileMenuOpen}
-            aria-controls="site-mobile-menu"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-foreground/5 text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:hidden"
-          >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
-        </div>
-      </div>
-
-      {mobileMenuOpen ? (
-        <div id="site-mobile-menu" className="mx-auto mt-2 flex max-w-7xl flex-col gap-1 rounded-2xl border border-surface-border bg-surface/95 p-2 shadow-2xl backdrop-blur-2xl md:hidden">
-          {[
-            ["Página Inicial", "/"],
-            ["Como Funciona", "/tutorial"],
-            ["Perguntas frequentes", "/faq"],
-          ].map(([label, href]) => (
-            <Link key={href} href={href} onClick={() => setMobileMenuOpen(false)} aria-current={pathname === href ? "page" : undefined} className={`rounded-xl px-4 py-3 text-sm font-black transition-colors ${pathname === href ? "bg-accent/10 text-accent" : "text-foreground/60 hover:bg-foreground/5 hover:text-foreground"}`}>
+        <div className="hidden items-center gap-6 md:flex">
+          {NAV_LINKS.map(([label, href]) => (
+            <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} className="text-[13px] font-medium text-foreground/65 transition-colors duration-150 hover:text-foreground aria-[current=page]:text-foreground">
               {label}
             </Link>
           ))}
-          <Link href="/login" onClick={() => setMobileMenuOpen(false)} className="mt-1 rounded-xl bg-foreground px-3 py-3 text-center text-xs font-black text-background">Entrar</Link>
+        </div>
+        <div className="flex items-center gap-1">
+          <Link href="/login" className="hidden px-3 text-[13px] font-medium text-foreground/65 transition-colors duration-150 hover:text-foreground sm:block">Entrar</Link>
+          <Link href="/register?role=client" className="inline-flex h-9 items-center rounded-full bg-foreground px-4 text-[13px] font-semibold text-background transition-transform duration-150 active:scale-[0.97]">
+            Quero meu site
+          </Link>
+          <button
+            type="button"
+            onClick={() => setOpen((value) => !value)}
+            aria-label={open ? "Fechar menu" : "Abrir menu"}
+            aria-expanded={open}
+            aria-controls="site-mobile-menu"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-foreground focus-visible:outline-2 focus-visible:outline-accent md:hidden"
+          >
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
+      </div>
+      {open ? (
+        <div id="site-mobile-menu" className="mt-2 flex flex-col rounded-3xl border border-surface-border bg-background p-2 md:hidden">
+          {[...NAV_LINKS, ["Entrar", "/login"] as const].map(([label, href]) => (
+            <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={pathname === href ? "page" : undefined} className="rounded-2xl px-4 py-3 text-base font-medium text-foreground/75 active:bg-foreground/5 aria-[current=page]:text-foreground">
+              {label}
+            </Link>
+          ))}
         </div>
       ) : null}
     </nav>
+    </>
   );
 }

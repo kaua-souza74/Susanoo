@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MarketplacePage } from "@/components/marketplace/MarketplacePage";
 import { isUserAdmin } from "@/lib/admin/access";
+import { rememberPostAuthPath } from "@/lib/post-auth";
 import { supabase } from "@/lib/supabase";
 import { getMarketplaceRoleDestination } from "@/lib/commerce/marketplace-route";
 import { MarketplacePageSkeleton } from "@/components/marketplace/MarketplaceLoadingSkeleton";
@@ -24,7 +25,20 @@ export default function MarketplaceRoleGate() {
         if (!active || currentValidationId !== validationId) return;
 
         if (!user) {
-          router.replace("/login");
+          const { data: { session } } = await supabase.auth.getSession();
+          if (!active || currentValidationId !== validationId) return;
+          // Sessão guardada que o servidor recusou: precisa entrar de novo.
+          if (session) {
+            router.replace("/login");
+            return;
+          }
+          // Pedido sob medida precisa de conta; a vitrine é aberta.
+          if (new URLSearchParams(window.location.search).get("customRequest") === "1") {
+            rememberPostAuthPath("/marketplace?customRequest=1");
+            router.replace("/login");
+            return;
+          }
+          setReady(true);
           return;
         }
 

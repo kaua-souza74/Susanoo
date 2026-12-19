@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import DashboardLayout from "@/app/dashboard/layout";
+import { MarketplaceShell } from "./MarketplaceShell";
 
 export default function MarketplaceLayout({ children }: { children: ReactNode }) {
-  return <DashboardLayout>{children}</DashboardLayout>;
+  return <MarketplaceShell>{children}</MarketplaceShell>;
 }

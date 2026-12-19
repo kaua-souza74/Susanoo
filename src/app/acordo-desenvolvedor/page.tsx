@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { LegalDocument, LegalSection } from "@/components/legal/LegalDocument";
+import { LegalDocument, LegalOperator, LegalPending, LegalSection } from "@/components/legal/LegalDocument";
 
 export const metadata: Metadata = {
   title: "Acordo de Desenvolvedor | Susanoo",
@@ -8,9 +8,9 @@ export const metadata: Metadata = {
 
 export default function DeveloperAgreementPage() {
   return (
-    <LegalDocument title="Acordo de Desenvolvedor do Marketplace" summary="Regras para solicitar autorização e publicar produtos no marketplace Susanoo. Versão de trabalho: 9 de dezembro de 2026.">
+    <LegalDocument title="Acordo de Desenvolvedor do Marketplace" summary="Regras para solicitar autorização e publicar produtos no marketplace Susanoo." updated="9 de dezembro de 2026" path="/acordo-desenvolvedor">
       <LegalSection title="1. Partes e alcance">
-        <p>Este acordo é celebrado entre o desenvolvedor identificado na conta e <strong>[PREENCHER: nome civil ou razão social e CPF/CNPJ do operador da Susanoo]</strong>. Ele se aplica à solicitação de autorização, ao envio de produtos e à manutenção de anúncios no marketplace. O operador deve preencher seus dados jurídicos e obter revisão profissional antes de usar este texto como contrato definitivo.</p>
+        <p>Este acordo é celebrado entre o desenvolvedor identificado na conta e <LegalOperator />. Ele se aplica à solicitação de autorização, ao envio de produtos e à manutenção de anúncios no marketplace. O operador deve preencher seus dados jurídicos e obter revisão profissional antes de usar este texto como contrato definitivo.</p>
       </LegalSection>
       <LegalSection title="2. Autorização e avaliação">
         <p>Solicitar acesso não garante autorização. A equipe pode avaliar o perfil e cada produto separadamente. A autorização para enviar produtos não significa aprovação automática: cada anúncio precisa cumprir os requisitos e passar pela revisão aplicável.</p>
@@ -36,7 +36,7 @@ export default function DeveloperAgreementPage() {
         <p>O desenvolvedor mantém os direitos que já possui sobre seu material e concede à Susanoo apenas a licença necessária para revisar, armazenar, divulgar e disponibilizar o produto nos canais da plataforma, conforme a oferta. O desenvolvedor é responsável por informar claramente a licença concedida ao comprador e por não prometer direitos que não pode transferir.</p>
       </LegalSection>
       <LegalSection title="7. Contestação e contato">
-        <p>Para contestar uma remoção, suspensão ou outra medida, envie o motivo e os elementos relevantes a <strong>[PREENCHER e-mail de suporte/moderação]</strong> ou use o canal indicado no painel. O operador deve definir prazos de resposta e processo de recurso antes da publicação final.</p>
+        <p>Para contestar uma remoção, suspensão ou outra medida, envie o motivo e os elementos relevantes a <LegalPending /> ou use o canal indicado no painel. O operador deve definir prazos de resposta e processo de recurso antes da publicação final.</p>
       </LegalSection>
       <LegalSection title="8. Registro do aceite">
         <p>Ao marcar a caixa de aceite e enviar a solicitação, o desenvolvedor confirma que leu e concorda com esta versão do acordo. A plataforma registra a versão do documento e o horário do aceite junto à solicitação. Um novo texto poderá exigir novo aceite antes de novas publicações.</p>

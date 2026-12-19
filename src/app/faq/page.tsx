@@ -1,13 +1,14 @@
 "use client";
+
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { HelpCircle, ChevronDown, ChevronUp, Search, Sparkles, MessageSquare, ShieldCheck, CreditCard, ArrowLeft } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { Search } from "lucide-react";
+import { BackButton } from "@/components/BackButton";
+import { Accordion } from "@/components/home/Accordion";
+import { PublicFooter } from "@/components/home/PublicFooter";
 
 const FAQ_ITEMS = [
   {
     category: "Projetos e pagamentos",
-    icon: CreditCard,
     questions: [
       {
         q: "Onde acompanho o andamento do projeto?",
@@ -25,7 +26,6 @@ const FAQ_ITEMS = [
   },
   {
     category: "Etapas e acompanhamento",
-    icon: Sparkles,
     questions: [
       {
         q: "Como converso com o profissional do meu projeto?",
@@ -43,7 +43,6 @@ const FAQ_ITEMS = [
   },
   {
     category: "Publicação e suporte",
-    icon: ShieldCheck,
     questions: [
       {
         q: "Meu site vai aparecer no Google?",
@@ -57,125 +56,35 @@ const FAQ_ITEMS = [
   }
 ];
 
+const normalize = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
 export default function FAQPage() {
-  const router = useRouter();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [expandedIndex, setExpandedIndex] = useState<string | null>(null);
-
-  const toggleExpand = (id: string) => {
-    setExpandedIndex(expandedIndex === id ? null : id);
-  };
-
-  const filteredFaq = FAQ_ITEMS.map(category => {
-    const filteredQuestions = category.questions.filter(
-      item =>
-        item.q.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.a.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-    return { ...category, questions: filteredQuestions };
-  }).filter(category => category.questions.length > 0);
+  const [query, setQuery] = useState("");
+  const term = normalize(query.trim());
+  const groups = FAQ_ITEMS
+    .map((group) => ({ ...group, questions: group.questions.filter((item) => normalize(`${item.q} ${item.a}`).includes(term)) }))
+    .filter((group) => group.questions.length > 0);
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-colors selection:bg-accent selection:text-white pt-28 pb-20 px-4 md:px-6">
-      <div className="max-w-4xl mx-auto">
-        {/* Voltar */}
-        <button
-          onClick={() => router.push("/")}
-          className="flex items-center gap-2 text-sm font-bold opacity-60 hover:opacity-100 transition-opacity uppercase tracking-wider mb-8 cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" /> Voltar ao Início
-        </button>
-
-        {/* Título Principal */}
-        <div className="text-center md:text-left mb-12">
-          <span className="text-xs font-black uppercase tracking-[0.24em] text-accent mb-3 block">Perguntas frequentes</span>
-          <h1 className="text-4xl md:text-5xl lg:text-6xl font-black uppercase italic tracking-tighter mb-4">
-            Como podemos ajudar?
-          </h1>
-          <p className="text-base md:text-lg text-foreground/50 font-bold max-w-2xl leading-relaxed italic border-l-4 border-accent pl-4">
-            Encontre respostas sobre projetos, pagamentos, publicação e suporte. Se ainda tiver dúvidas, fale com a equipe.
-          </p>
+    <main className="min-h-screen bg-background text-foreground selection:bg-accent selection:text-white">
+      <div className="mx-auto max-w-7xl px-5 pb-28 pt-24 md:px-8 md:pt-28">
+        <BackButton />
+        <h1 className="mt-10 max-w-4xl font-display text-5xl font-bold leading-[0.96] tracking-[-0.04em] text-balance md:text-8xl">O que você quer saber?</h1>
+        <div className="relative mt-10 max-w-2xl">
+          <Search className="pointer-events-none absolute left-0 top-1/2 h-6 w-6 -translate-y-1/2 text-foreground/60" aria-hidden="true" />
+          <input type="search" aria-label="Buscar uma dúvida" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Busque por prazo, Pix, suporte" className="h-16 w-full border-b-2 border-foreground/25 bg-transparent pl-10 text-xl outline-none transition-colors duration-150 placeholder:text-foreground/55 focus:border-foreground" />
         </div>
-
-        {/* Busca */}
-        <div className="relative mb-12">
-          <Search className="w-5 h-5 absolute left-5 top-1/2 -translate-y-1/2 text-foreground/25" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="O que você quer saber? Ex.: prazo, pagamento..."
-            className="w-full bg-surface border border-surface-border rounded-2xl py-4.5 pl-14 pr-6 text-[15px] font-medium text-foreground focus:border-accent/50 focus:outline-none transition-all placeholder:text-foreground/25 shadow-sm"
-          />
-        </div>
-
-        {/* Lista de FAQ */}
-        <div className="space-y-10">
-          {filteredFaq.length > 0 ? (
-            filteredFaq.map((cat, catIdx) => {
-              const CategoryIcon = cat.icon;
-              return (
-                <div key={catIdx} className="space-y-4">
-                  <div className="flex items-center gap-2 pb-2 border-b border-surface-border">
-                    <CategoryIcon className="w-5 h-5 text-accent" />
-                    <h2 className="text-sm font-black uppercase tracking-wider text-foreground/75">
-                      {cat.category}
-                    </h2>
-                  </div>
-
-                  <div className="flex flex-col gap-3">
-                    {cat.questions.map((item, qIdx) => {
-                      const id = `${catIdx}-${qIdx}`;
-                      const isExpanded = expandedIndex === id;
-                      return (
-                        <div
-                          key={qIdx}
-                          className={`bg-surface border border-surface-border rounded-2xl overflow-hidden transition-all duration-350 ${
-                            isExpanded ? "shadow-md hover:border-accent/30" : "hover:border-foreground/15"
-                          }`}
-                        >
-                          <button
-                            onClick={() => toggleExpand(id)}
-                            className="w-full text-left p-5 md:p-6 flex items-center justify-between gap-4 font-black text-sm md:text-base text-foreground cursor-pointer"
-                          >
-                            <span className={isExpanded ? "text-accent" : ""}>{item.q}</span>
-                            {isExpanded ? (
-                              <ChevronUp className="w-5 h-5 text-accent shrink-0" />
-                            ) : (
-                              <ChevronDown className="w-5 h-5 text-foreground/40 shrink-0" />
-                            )}
-                          </button>
-
-                          <AnimatePresence initial={false}>
-                            {isExpanded && (
-                              <motion.div
-                                initial={{ height: 0, opacity: 0 }}
-                                animate={{ height: "auto", opacity: 1 }}
-                                exit={{ height: 0, opacity: 0 }}
-                                transition={{ duration: 0.25, ease: "easeInOut" }}
-                              >
-                                <div className="px-5 pb-5 md:px-6 md:pb-6 text-sm text-foreground/60 leading-relaxed border-t border-surface-border/50 pt-4 font-medium">
-                                  {item.a}
-                                </div>
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })
-          ) : (
-            <div className="py-16 text-center border border-dashed border-surface-border rounded-2xl">
-              <HelpCircle className="w-12 h-12 text-foreground/20 mx-auto mb-4" />
-              <h3 className="text-lg font-bold text-foreground/45">Não encontrei essa dúvida</h3>
-              <p className="text-sm text-foreground/30 mt-1">Tente buscar por uma palavra mais simples.</p>
-            </div>
-          )}
+        <div className="mt-20 grid gap-16">
+          {groups.map((group) => (
+            <section key={group.category} className="grid gap-6 lg:grid-cols-[0.45fr_1fr]">
+              <h2 className="font-display text-2xl font-bold tracking-tight">{group.category}</h2>
+              <Accordion items={group.questions} />
+            </section>
+          ))}
+          {groups.length === 0 && <p className="text-lg text-foreground/70" role="status">Nada encontrado para “{query}”. Tente uma palavra mais simples.</p>}
         </div>
       </div>
-    </div>
+      <PublicFooter />
+    </main>
   );
 }

@@ -7,6 +7,7 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Check, Compass, LoaderCircle, PencilRuler, ShieldCheck, ShoppingBag, Star, Upload, UserRound } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { isUserAdmin } from "@/lib/admin/access";
+import { takePostAuthPath } from "@/lib/post-auth";
 import { getMarketplaceRoleDestination } from "@/lib/commerce/marketplace-route";
 import { normalizeProfileRole } from "@/lib/commerce/account-role";
 import { SUPPORT_DISPLAY_NAME } from "@/lib/branding/support-avatar";
@@ -246,7 +247,7 @@ export default function WelcomePage() {
       const completedInAccount = accountProfile?.onboarding_completed === true || user.user_metadata?.onboarding_completed === true;
       if (completedInAccount || localStorage.getItem(storageKey) === "true") {
         if (completedInAccount) localStorage.setItem(storageKey, "true");
-        router.replace(getMarketplaceRoleDestination(accountRole));
+        router.replace(takePostAuthPath() ?? getMarketplaceRoleDestination(accountRole));
         return;
       }
 
@@ -290,7 +291,8 @@ export default function WelcomePage() {
       return;
     }
     localStorage.setItem(`susanoo:${user.id}:welcome-completed`, "true");
-    router.replace(href ?? getMarketplaceRoleDestination(role));
+    const pending = takePostAuthPath();
+    router.replace(href ?? pending ?? getMarketplaceRoleDestination(role));
   };
 
   if (loading) {

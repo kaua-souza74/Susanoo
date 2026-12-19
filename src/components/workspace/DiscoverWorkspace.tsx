@@ -25,6 +25,7 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
+import { rememberPostAuthPath } from "@/lib/post-auth";
 import { supabase } from "@/lib/supabase";
 import { useCart } from "@/components/CartContext";
 import { ALL_COMMERCE_TYPES, matchProjectCommerceType } from "@/lib/commerceCategories";
@@ -107,6 +108,7 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
    const [customRequestOpen, setCustomRequestOpen] = useState(() => searchParams.get("customRequest") === "1");
    // Desenvolvedores também compram; só não podem comprar o que eles mesmos publicaram.
    const [viewerId, setViewerId] = useState<string | null>(null);
+   const [isGuest, setIsGuest] = useState(false);
    const isOwnListing = (p: any) => Boolean(viewerId && p?.developer_id === viewerId);
 
    const { addToCart, items } = useCart();
@@ -137,6 +139,7 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
        try {
          const { data: { session } } = await supabase.auth.getSession();
          const userId = session?.user?.id;
+         setIsGuest(!userId);
 
          let userPurchasesList: any[] = [];
          if (userId) {
@@ -411,7 +414,7 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
           return;
         }
         if (!userId) {
-        setToastMsg("Você precisa estar logado para curtir!");
+        setToastMsg("Entre na sua conta para salvar favoritos.");
         setTimeout(() => setToastMsg(null), 3000);
         return;
       }
@@ -753,7 +756,7 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
                       layout
                       initial={{ opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
-                      onClick={() => setCustomRequestOpen(true)}
+                      onClick={() => { if (!isGuest) { setCustomRequestOpen(true); return; } rememberPostAuthPath('/marketplace?customRequest=1'); router.push('/login'); }}
                       className="group flex flex-col text-left"
                     >
                       <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-accent/20 bg-[#09070f] shadow-[0_18px_50px_color-mix(in_srgb,var(--accent)_12%,transparent)] transition-all duration-300 group-hover:-translate-y-1 group-hover:border-accent/45 md:rounded-[1.25rem]">
@@ -902,7 +905,7 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
                                  >
                                    Limpar Pesquisa
                                  </button>
-                               ) : (
+                               ) : isGuest ? null : (
                                  <>
                                    <button
                                      onClick={() => router.push("/developers")}
@@ -1078,7 +1081,7 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
                                        <p className="text-[11px] uppercase tracking-wide text-foreground/50">Criado por</p>
                                        <p className="truncate text-sm font-medium">{activeDeveloperId ? (responsible?.name || "Desenvolvedor") : "Equipe Susanoo"}</p>
                                      </div>
-                                     {activeDeveloperId && (
+                                     {activeDeveloperId && !isGuest && (
                                        <button
                                          type="button"
                                          onClick={() => { setActiveProduct(null); router.push(`/developers/${activeDeveloperId}`); }}
@@ -1129,7 +1132,7 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
                                        ) : isGallery ? (
                                          DEVELOPMENT_SIMULATION
                                            ? <button onClick={() => void handleAddToCart(activeProduct)} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent text-sm font-medium text-white transition-opacity hover:opacity-90"><ShoppingCart className="h-4 w-4" /> Adicionar ao carrinho</button>
-                                           : <button onClick={() => { setActiveProduct(null); router.push('/chat'); }} className="flex h-11 w-full items-center justify-center rounded-lg bg-accent text-sm font-medium text-white transition-opacity hover:opacity-90">Falar com a equipe</button>
+                                           : <button onClick={() => { setActiveProduct(null); if (isGuest) rememberPostAuthPath('/chat'); router.push(isGuest ? '/login' : '/chat'); }} className="flex h-11 w-full items-center justify-center rounded-lg bg-accent text-sm font-medium text-white transition-opacity hover:opacity-90">Falar com a equipe</button>
                                        ) : inCart ? (
                                          <button onClick={(e) => handleAddToCart(activeProduct, e)} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-surface-border text-sm font-medium transition-colors hover:bg-foreground/5">
                                            <Check className="h-4 w-4 text-emerald-500" /> No carrinho
@@ -1163,10 +1166,10 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
            </AnimatePresence>
 
             {/* Popup Inteligente de Preferências & Segmentos do Cliente */}
-            <ClientInterestSurveyModal
+            {!isGuest && <ClientInterestSurveyModal
               viewCount={productViewsCount}
               hasPurchased={purchasedProjects.length > 0}
-            />
+            />}
 
             <CustomSiteRequestModal open={customRequestOpen} onClose={() => setCustomRequestOpen(false)} />
 

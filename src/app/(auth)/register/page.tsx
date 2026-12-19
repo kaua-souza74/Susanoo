@@ -386,6 +386,9 @@ function RegisterForm() {
             </button>
           )}
         </div>
+        <p className="text-xs leading-relaxed text-white/60">
+          Não chegou nada? Se este e-mail já tem conta, não enviamos código. <Link href="/login" className="font-bold text-violet-300 underline">Entre na conta</Link> ou <Link href="/forgot-password" className="font-bold text-violet-300 underline">crie uma nova senha</Link>.
+        </p>
         <motion.button
           type="submit"
           disabled={status !== "idle" || verificationCode.length !== OTP_LENGTH}

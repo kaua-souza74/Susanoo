@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { ArrowLeft, BriefcaseBusiness, Eye, EyeOff, KeyRound, Mail, Store } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
+import { takePostAuthPath } from "@/lib/post-auth";
 import { supabase } from "@/lib/supabase";
 import { isUserAdmin } from "@/lib/admin/access";
 import { getMarketplaceRoleDestination } from "@/lib/commerce/marketplace-route";
@@ -89,7 +90,7 @@ function LoginForm() {
       : false;
     const destination = !hasFinishedWelcome
       ? "/welcome"
-      : getMarketplaceRoleDestination(isUserAdmin(user) ? "admin" : resolvedRole);
+      : (!isUserAdmin(user) && takePostAuthPath()) || getMarketplaceRoleDestination(isUserAdmin(user) ? "admin" : resolvedRole);
     window.setTimeout(() => router.replace(destination), 550);
   };
 

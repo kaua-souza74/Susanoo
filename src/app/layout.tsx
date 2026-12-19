@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Bricolage_Grotesque, Inter } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SiteNavbar } from "@/components/SiteNavbar";
@@ -8,6 +9,8 @@ import ScrollGlide from "@/components/ui/scroll-glide";
 import { MotionPreferencesProvider } from "@/components/motion-preferences";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Susanoo | Sites e projetos digitais",
@@ -25,7 +28,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" className="dark" suppressHydrationWarning>
+    <html lang="pt-BR" className={`dark ${inter.variable} ${display.variable}`} suppressHydrationWarning>
       <body className="antialiased min-h-screen flex flex-col bg-background text-foreground" suppressHydrationWarning>
         <CartProvider>
           <MotionPreferencesProvider>
