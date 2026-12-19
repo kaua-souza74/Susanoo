@@ -8,6 +8,7 @@ import Link from "next/link";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { emptyTaskProgress, loadTaskProgress, WORK_ITEMS_RLS_ENABLED, WORK_ITEMS_READ_ENABLED } from "@/lib/work-items/progress.mjs";
 import { PageSkeleton } from "@/components/ui/skeleton";
+import { isProjectCancelled } from "@/lib/project-stage";
 import { PROCESS_STAGES, SupportCard, formatDate, stageIndexFor } from "@/components/workspace/ProjectAside";
 
 export default function MyPurchasesPage() {
@@ -98,6 +99,7 @@ export default function MyPurchasesPage() {
     const progressFor = (projectId: string) => progressByProject.get(projectId) ?? emptyTaskProgress();
     const statusOf = (project: any): ProjectStatus => {
         const progress = progressFor(project.id);
+        if (isProjectCancelled(project)) return "cancelled";
         if (project.deploy_url) return "live";
         if (progressAvailable && progress.hasTasks && progress.progressPercent === 100) return "done";
         if (progressAvailable && progress.hasTasks) return "progress";
@@ -117,7 +119,7 @@ export default function MyPurchasesPage() {
         { key: "done", label: "Concluídos", count: counts.done },
     ];
     const ctaHref = isDeveloper ? "/dashboard" : "/marketplace";
-    const featured = projects.find(p => !p.deploy_url) ?? projects[0] ?? null;
+    const featured = projects.find(p => !p.deploy_url && !isProjectCancelled(p)) ?? projects.find(p => !isProjectCancelled(p)) ?? null;
 
     return (
         <MotionConfig>
@@ -212,7 +214,7 @@ export default function MyPurchasesPage() {
                             {[
                                 { label: "Sites", value: counts.all },
                                 { label: "Em andamento", value: progressAvailable ? counts.active : "—" },
-                                { label: "Publicados", value: projects.filter(p => p.deploy_url).length },
+                                { label: "Publicados", value: projects.filter(p => p.deploy_url && !isProjectCancelled(p)).length },
                             ].map(item => (
                                 <div key={item.label} className="px-5 py-4">
                                     <dt className="text-xs text-foreground/60">{item.label}</dt>
@@ -306,7 +308,7 @@ export default function MyPurchasesPage() {
                                                 <h2 className="truncate text-[15px] font-medium" title={proj.name}>{proj.name}</h2>
                                                 <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-foreground/65">
                                                     <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dot}`} aria-hidden="true" />
-                                                    {status === "live" ? meta.label : PROCESS_STAGES[stageIndexFor(proj, status === "progress" || status === "done", progress.progressPercent)]?.label ?? meta.label}{status === "progress" && ` · ${progress.progressPercent}%`}
+                                                    {status === "live" || status === "cancelled" ? meta.label : PROCESS_STAGES[stageIndexFor(proj, status === "progress" || status === "done", progress.progressPercent)]?.label ?? meta.label}{status === "progress" && ` · ${progress.progressPercent}%`}
                                                 </p>
                                             </div>
                                             {proj.created_at && (
@@ -322,9 +324,9 @@ export default function MyPurchasesPage() {
                                         )}
                                     </Link>
                                     <div className="absolute right-2 top-2 flex gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
-                                        <Link href={`/projects/${proj.id}/customize`} aria-label={`Personalizar ${proj.name}`} title="Personalizar site" className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/60 text-white backdrop-blur-md transition-colors hover:bg-black/80">
+                                        {status !== "cancelled" && <Link href={`/projects/${proj.id}/customize`} aria-label={`Personalizar ${proj.name}`} title="Personalizar site" className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/60 text-white backdrop-blur-md transition-colors hover:bg-black/80">
                                             <PenLine className="h-4 w-4" />
-                                        </Link>
+                                        </Link>}
                                         <Link href="/chat" aria-label={`Mensagens sobre ${proj.name}`} title="Mensagens" className="flex h-8 w-8 items-center justify-center rounded-lg bg-black/60 text-white backdrop-blur-md transition-colors hover:bg-black/80">
                                             <MessageSquareText className="h-4 w-4" />
                                         </Link>
@@ -346,11 +348,12 @@ export default function MyPurchasesPage() {
     );
 }
 
-type ProjectStatus = "waiting" | "progress" | "done" | "live";
+type ProjectStatus = "waiting" | "progress" | "done" | "live" | "cancelled";
 
 const STATUS_META: Record<ProjectStatus, { label: string; dot: string }> = {
     waiting: { label: "Aguardando início", dot: "bg-foreground/30" },
     progress: { label: "Em desenvolvimento", dot: "bg-accent" },
     done: { label: "Concluído", dot: "bg-emerald-500" },
     live: { label: "Publicado", dot: "bg-emerald-500" },
+    cancelled: { label: "Cancelado · compra estornada", dot: "bg-red-500" },
 };

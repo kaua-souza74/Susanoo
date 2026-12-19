@@ -1,4 +1,4 @@
-import { stageUpdate } from "@/lib/project-stage";
+import { isProjectCancelled, stageUpdate } from "@/lib/project-stage";
 import { getAdminServiceClient } from "@/lib/admin/server";
 import { functionalUserClient, developmentFailure, DevelopmentRequestError } from "@/lib/development/server";
 import { validateTaskCreate, validateTaskPatch, validateTimelineCreate, validateTimelinePatch } from "@/lib/work-items/admin-validation.mjs";
@@ -19,9 +19,10 @@ export async function POST(request: Request) {
     if (!ACTIONS.has(action) || typeof projectId !== "string" || !UUID.test(projectId)) throw new DevelopmentRequestError("Operação inválida.", 400);
 
     // Lido com o cliente do próprio usuário: o RLS já garante que ele é membro do projeto.
-    const { data: project } = await client.from("projects").select("id, developer_id").eq("id", projectId).maybeSingle();
+    const { data: project } = await client.from("projects").select("id, developer_id, status").eq("id", projectId).maybeSingle();
     if (!project) throw new DevelopmentRequestError("Projeto não encontrado.", 404);
     if (project.developer_id !== user.id) throw new DevelopmentRequestError("Só o desenvolvedor do projeto pode alterar o andamento.", 403);
+    if (isProjectCancelled(project)) throw new DevelopmentRequestError("Este projeto foi cancelado porque a compra foi estornada.", 409);
 
     const service = getAdminServiceClient();
     const itemId = typeof body?.id === "string" && UUID.test(body.id) ? body.id : null;

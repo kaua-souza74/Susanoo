@@ -8,6 +8,7 @@ import { AlertTriangle, ArrowRight, ArrowUpRight, Eye, Inbox, MessageSquareText,
 import { supabase } from "@/lib/supabase";
 import { ProgressiveImage } from "@/components/ui/progressive-image";
 import { DashboardHeaderActions } from "@/components/DashboardHeaderActions";
+import { isProjectCancelled } from "@/lib/project-stage";
 import { PROCESS_STAGES, stageIndexFor } from "@/components/workspace/ProjectAside";
 import { Aurora } from "@/components/dev-home/Aurora";
 import { BorderBeam, CountUp, DotGrid, ShinyText, SpotlightCard } from "@/components/dev-home/effects";
@@ -79,7 +80,8 @@ export default function DeveloperHome() {
       if (!active) return;
       const raw = (profileRes.data?.name || user.user_metadata?.full_name || "").trim().split(/\s+/)[0] ?? "";
       setName(raw ? raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase() : "");
-      const projs = (projRes.data ?? []) as Project[];
+      // Compra estornada não conta como venda nem como trabalho em aberto.
+      const projs = ((projRes.data ?? []) as Project[]).filter((p) => !isProjectCancelled(p));
       setTemplates((tplRes.data ?? []) as Template[]);
       setProjects(projs);
       setReviews((revRes.data ?? []) as Review[]);

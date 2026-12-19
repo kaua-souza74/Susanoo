@@ -8,7 +8,7 @@ import {
   type PaymentStatus,
 } from "./status";
 import { getSupabaseAdminClient } from "./supabase-admin";
-import { fulfillMarketplaceCartOrder } from "./marketplace-cart";
+import { cancelRefundedOrderProjects, fulfillMarketplaceCartOrder } from "./marketplace-cart";
 
 export type PaymentOrder = {
   id: string;
@@ -161,6 +161,20 @@ export async function syncPaymentOrderFromProvider(
   if (synced.status === "refunded" || inDispute) {
     // Estorno, chargeback ou contestação: o comprador perde o download e a venda sai do saldo do desenvolvedor.
     await setPurchasesAccess(synced.id, synced.status === "refunded" ? "refunded" : "disputed");
+    if (synced.status === "refunded") {
+      try {
+        await cancelRefundedOrderProjects(synced);
+      } catch (error) {
+        console.error(JSON.stringify({
+          route: "payment-orders",
+          stage: "refund_project_cancel_failed",
+          order_id: synced.id,
+          reason: error instanceof Error ? error.message : "unknown",
+        }));
+        // Sem 2xx o Mercado Pago reenvia o webhook e o cancelamento é refeito.
+        throw new PaymentOrderPersistenceError();
+      }
+    }
     return synced;
   }
   if (synced.status === "approved") {

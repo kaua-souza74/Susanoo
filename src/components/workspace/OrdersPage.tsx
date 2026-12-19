@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { ProgressiveImage } from "@/components/ui/progressive-image";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import CustomSiteRequestsPage from "@/components/workspace/RequestsPage";
+import { isProjectCancelled } from "@/lib/project-stage";
 import { formatDate } from "@/components/workspace/ProjectAside";
 
 type Tab = "projects" | "adjustments" | "requests";
@@ -74,8 +75,12 @@ export default function OrdersPage() {
     return byProject;
   }, [markers]);
 
-  const openTotal = markers.filter(m => m.status === "open").length;
-  const withAdjustments = projects
+  // Compra estornada continua na lista, marcada, mas não conta como trabalho.
+  const activeProjects = projects.filter(p => !isProjectCancelled(p));
+  const activeIds = new Set(activeProjects.map(p => p.id));
+  const activeMarkers = markers.filter(m => activeIds.has(m.project_id));
+  const openTotal = activeMarkers.filter(m => m.status === "open").length;
+  const withAdjustments = activeProjects
     .filter(p => (stats.get(p.id)?.open ?? 0) + (stats.get(p.id)?.done ?? 0) > 0)
     .sort((a, b) => (stats.get(b.id)?.open ?? 0) - (stats.get(a.id)?.open ?? 0) || (stats.get(b.id)!.last > stats.get(a.id)!.last ? 1 : -1));
 
@@ -95,9 +100,9 @@ export default function OrdersPage() {
           {/* Resumo */}
           <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
             {[
-              { label: "Projetos com você", value: projects.length, hint: "Compras e sob medida atribuídos" },
+              { label: "Projetos com você", value: activeProjects.length, hint: "Compras e sob medida atribuídos" },
               { label: "Ajustes em aberto", value: openTotal, hint: openTotal ? "Aguardando você" : "Nada pendente", highlight: openTotal > 0 },
-              { label: "Ajustes concluídos", value: markers.length - openTotal, hint: "Marcados como feitos" },
+              { label: "Ajustes concluídos", value: activeMarkers.length - openTotal, hint: "Marcados como feitos" },
             ].map(s => (
               <div key={s.label} className={`rounded-xl border p-4 ${s.highlight ? "border-accent/35 bg-accent/[0.05]" : "border-surface-border bg-surface"}`}>
                 <p className="text-[13px] text-foreground/60">{s.label}</p>
@@ -111,7 +116,7 @@ export default function OrdersPage() {
           <div role="tablist" aria-label="Tipo de pedido" className="mt-8 flex gap-1 border-b border-surface-border">
             {TABS.map(t => {
               const active = tab === t.key;
-              const badge = t.key === "adjustments" ? openTotal : t.key === "projects" ? projects.length : 0;
+              const badge = t.key === "adjustments" ? openTotal : t.key === "projects" ? activeProjects.length : 0;
               return (
                 <button key={t.key} type="button" role="tab" aria-selected={active} onClick={() => setTab(t.key)} className={`relative flex h-10 items-center gap-2 px-3 text-sm transition-colors ${active ? "text-foreground" : "text-foreground/60 hover:text-foreground/80"}`}>
                   <t.icon className="h-4 w-4" /> {t.label}
@@ -132,7 +137,8 @@ export default function OrdersPage() {
                 ) : (
                   <ul className="divide-y divide-surface-border overflow-hidden rounded-xl border border-surface-border bg-surface">
                     {projects.map(p => {
-                      const s = stats.get(p.id);
+                      const cancelled = isProjectCancelled(p);
+                      const s = cancelled ? undefined : stats.get(p.id);
                       return (
                         <li key={p.id} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
                           <div className="flex min-w-0 flex-1 items-center gap-4">
@@ -143,6 +149,7 @@ export default function OrdersPage() {
                               <div className="flex items-center gap-2">
                                 <p className="truncate text-[15px] font-medium">{p.name}</p>
                                 <span className="shrink-0 rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[11px] text-foreground/60">{originOf(p)}</span>
+                                {cancelled && <span className="shrink-0 rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] text-red-600 dark:text-red-400">Cancelado</span>}
                               </div>
                               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-foreground/60">
                                 <span>{clients[p.client_id] ?? "Cliente"}</span>
@@ -153,9 +160,9 @@ export default function OrdersPage() {
                             </div>
                           </div>
                           <div className="flex shrink-0 flex-wrap gap-2">
-                            <Link href={`/projects/${p.id}/customize`} className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-opacity ${s && s.open > 0 ? "bg-accent text-white hover:opacity-90" : "text-foreground/75 ring-1 ring-surface-border hover:text-foreground"}`}>
+                            {!cancelled && <Link href={`/projects/${p.id}/customize`} className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-opacity ${s && s.open > 0 ? "bg-accent text-white hover:opacity-90" : "text-foreground/75 ring-1 ring-surface-border hover:text-foreground"}`}>
                               <PenLine className="h-3.5 w-3.5" /> Ajustes
-                            </Link>
+                            </Link>}
                             <Link href={`/timeline?project=${p.id}`} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] text-foreground/75 ring-1 ring-surface-border transition-colors hover:text-foreground">Progresso</Link>
                             <Link href="/chat" aria-label={`Chat sobre ${p.name}`} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-foreground/70 ring-1 ring-surface-border transition-colors hover:text-foreground"><MessageSquareText className="h-4 w-4" /></Link>
                           </div>
