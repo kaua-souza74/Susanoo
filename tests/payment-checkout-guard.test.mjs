@@ -19,9 +19,9 @@ registerHooks({
     if (url === "mock:mp") return { format: "module", shortCircuit: true, source: `
       const s = globalThis.__guard;
       export const getMercadoPagoOrderClient = () => ({
-        cancel: async ({ id }) => { s.cancelled.push(id); if (s.afterCancel.status === "processed") throw new Error("já pago"); },
         get: async ({ id }) => ({ id, external_reference: "SUS-antigo", total_amount: "199.00", transactions: { payments: [] }, ...s.afterCancel }),
-      });` };
+      });
+      export const cancelMercadoPagoOrder = async (id) => { s.cancelled.push(id); return s.afterCancel.status === "canceled"; };` };
     if (url === "mock:admin") return { format: "module", shortCircuit: true, source: `
       const s = globalThis.__guard;
       export const getSupabaseAdminClient = () => ({
@@ -84,9 +84,19 @@ test("se o outro acabou de ser pago, não cobra de novo", async () => {
   await assert.rejects(prepareProviderCharge(order), (e) => e.status === 409 && /já pagou/.test(e.message));
 });
 
+test("Pix que não pôde ser cancelado explica o prazo", async () => {
+  reset({ row: row(), afterCancel: { status: "action_required" } });
+  await assert.rejects(prepareProviderCharge(order), (e) => e.status === 409 && /30 minutos/.test(e.message));
+});
+
+test("cartão em análise não fala de Pix", async () => {
+  reset({ row: row({ payment_method: "card" }), afterCancel: { status: "processing" } });
+  await assert.rejects(prepareProviderCharge(order), (e) => e.status === 409 && /em análise/.test(e.message));
+});
+
 test("outro pedido ainda sendo criado pede para aguardar", async () => {
   reset({ row: row({ provider_order_id: null }) });
-  await assert.rejects(prepareProviderCharge(order), (e) => e.status === 409 && /em andamento/.test(e.message));
+  await assert.rejects(prepareProviderCharge(order), (e) => e.status === 409 && /sendo criado/.test(e.message));
 });
 
 test("só recusa definitiva do Mercado Pago libera o site", async () => {
