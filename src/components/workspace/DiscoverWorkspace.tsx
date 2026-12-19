@@ -941,7 +941,7 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
                    const kindLabel = isGallery ? "Site da vitrine" : activeProduct.category?.toLowerCase().includes("template") || !activeProduct.category ? "Template" : "Site pronto";
                    const deliveryItems: string[] = isTemplateListing
                      ? (activeProduct.delivery_type === "zip" ? ["Entrega em arquivo ZIP"] : activeProduct.delivery_type === "github" ? ["Entrega via repositório GitHub"] : [])
-                     : isGallery ? [] : ["Código-fonte completo", "Garantia de 7 dias"];
+                     : isGallery ? [] : ["Código-fonte completo", "7 dias de suporte após a entrega"];
                    return (
                    <motion.div
                        initial={{ opacity: 0 }}

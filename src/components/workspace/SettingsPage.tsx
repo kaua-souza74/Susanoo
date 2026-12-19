@@ -5,20 +5,14 @@ import { useEffect, useState, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import type { User as AuthUser } from "@supabase/supabase-js";
 import { PageSkeleton } from "@/components/ui/skeleton";
-import { AlertCircle, ArrowUpRight, Bell, Check, CheckCircle2, Code2, Eye, EyeOff, Lock, LogOut, Mail, Moon, Shield, Sparkles, Store, Sun, User } from "lucide-react";
+import { AlertCircle, ArrowUpRight, Bell, Check, CheckCircle2, Code2, Eye, EyeOff, Lock, LogOut, Mail, Monitor, Moon, Shield, Smartphone, Sparkles, Store, Sun, User } from "lucide-react";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { getProfileAccountType } from "@/lib/commerce/account-role";
 import { PerformanceModePicker } from "@/components/motion-preferences";
-import { useTheme, type Accent } from "@/components/theme-provider";
+import { useTheme } from "@/components/theme-provider";
+import DeleteAccountDialog from "@/components/account/DeleteAccountDialog";
 
-const ACCENT_OPTIONS: { key: Accent; label: string; color: string }[] = [
-    { key: "violet", label: "Roxo", color: "#8b5cf6" },
-    { key: "blue", label: "Azul", color: "#3b82f6" },
-    { key: "green", label: "Verde", color: "#10b981" },
-    { key: "pink", label: "Rosa", color: "#ec4899" },
-    { key: "orange", label: "Laranja", color: "#f97316" },
-];
 
 export default function SettingsPage() {
     const [user, setUser] = useState<AuthUser | null>(null);
@@ -27,7 +21,9 @@ export default function SettingsPage() {
     const [accountType, setAccountType] = useState<"Comércio" | "Desenvolvedor">("Comércio");
     const [toast, setToast] = useState<{ type: "success" | "error" | "info"; msg: string } | null>(null);
     const router = useRouter();
-    const { theme, toggleTheme, accent, setAccent } = useTheme();
+    const { theme, toggleTheme } = useTheme();
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const device = useMemo(() => describeDevice(typeof navigator === "undefined" ? "" : navigator.userAgent), []);
 
     // Form Profile State
     const [formData, setFormData] = useState({
@@ -315,9 +311,6 @@ export default function SettingsPage() {
                                 </Row>
                                 <Row title="Membro desde"><span className="text-sm text-foreground/70">{fmt(user?.created_at)}</span></Row>
                                 <Row title="Último acesso"><span className="text-sm text-foreground/70">{fmtTime(user?.last_sign_in_at)}</span></Row>
-                                <Row title="Perfil público" desc="Nome, foto, bio, endereço e dados do negócio ficam em Meu perfil.">
-                                    <button onClick={() => router.push("/profile")} className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] ring-1 ring-surface-border transition-colors hover:bg-foreground/5">Abrir <ArrowUpRight className="h-3 w-3" /></button>
-                                </Row>
                             </div>
                         </section>
                     )}
@@ -369,18 +362,31 @@ export default function SettingsPage() {
                             </div>
 
                             <div>
-                                <SectionHead title="Sessões" desc="Onde sua conta está conectada." />
-                                <div className="divide-y divide-surface-border">
-                                    <Row title="Este dispositivo" desc={`Último acesso: ${fmtTime(user?.last_sign_in_at)}`}>
-                                        <button onClick={handleLogout} className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] ring-1 ring-surface-border transition-colors hover:bg-foreground/5">
-                                            <LogOut className="h-3.5 w-3.5" /> Sair
-                                        </button>
-                                    </Row>
-                                    <Row title="Todos os dispositivos" desc="Encerra a sessão em todos os navegadores e aparelhos, inclusive este.">
-                                        <button onClick={handleLogoutAll} className="flex h-8 items-center rounded-lg px-3 text-[13px] text-red-400 ring-1 ring-red-500/30 transition-colors hover:bg-red-500/10">
-                                            Sair de todos
-                                        </button>
-                                    </Row>
+                                <h2 className="text-lg font-semibold tracking-[-0.01em]">Sessões</h2>
+                                <p className="mt-1 text-[13px] text-foreground/65">Onde sua conta está conectada agora.</p>
+                                <div className="mt-5 flex items-center gap-4 rounded-2xl bg-foreground/[0.03] p-4 ring-1 ring-surface-border">
+                                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-foreground/[0.06] text-foreground/70">
+                                        {device.mobile ? <Smartphone className="h-5 w-5" /> : <Monitor className="h-5 w-5" />}
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                                            {device.label}
+                                            <span className="text-xs font-normal text-foreground/45">· este dispositivo</span>
+                                        </p>
+                                        <p className="mt-0.5 text-xs text-foreground/55">Entrou em {fmtTime(user?.last_sign_in_at)}</p>
+                                    </div>
+                                    <button onClick={handleLogout} className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] text-foreground/75 ring-1 ring-surface-border transition-colors hover:bg-foreground/5 hover:text-foreground">
+                                        <LogOut className="h-3.5 w-3.5" /> Sair
+                                    </button>
+                                </div>
+                                <div className="mt-3 flex flex-col gap-3 rounded-2xl p-4 ring-1 ring-red-500/15 sm:flex-row sm:items-center sm:justify-between">
+                                    <div>
+                                        <p className="text-sm font-medium">Sair de todos os dispositivos</p>
+                                        <p className="mt-0.5 text-xs text-foreground/55">Use se perdeu um aparelho ou entrou em um computador que não é seu. Você também sai daqui.</p>
+                                    </div>
+                                    <button onClick={handleLogoutAll} className="flex h-8 shrink-0 items-center justify-center rounded-lg px-3 text-[13px] font-medium text-red-400 ring-1 ring-red-500/30 transition-colors hover:bg-red-500/10">
+                                        Sair de todos
+                                    </button>
                                 </div>
                             </div>
                         </section>
@@ -435,28 +441,7 @@ export default function SettingsPage() {
                                         })}
                                     </div>
                                 </Row>}
-                                <Row title="Cor de destaque" desc="Usada em botões, seleções e indicadores do painel.">
-                                    <div role="radiogroup" aria-label="Cor de destaque" className="flex items-center gap-2">
-                                        {ACCENT_OPTIONS.map(opt => {
-                                            const active = accent === opt.key;
-                                            return (
-                                                <button
-                                                    key={opt.key}
-                                                    type="button"
-                                                    role="radio"
-                                                    aria-checked={active}
-                                                    aria-label={opt.label}
-                                                    title={opt.label}
-                                                    onClick={() => setAccent(opt.key)}
-                                                    className={`relative flex h-8 w-8 items-center justify-center rounded-full transition-transform hover:scale-110 ${active ? "ring-2 ring-offset-2 ring-offset-background" : ""}`}
-                                                    style={{ backgroundColor: opt.color, ...(active ? { ["--tw-ring-color" as string]: opt.color } : {}) }}
-                                                >
-                                                    <AnimatePresence>{active && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}><Check className="h-3.5 w-3.5 text-white" /></motion.span>}</AnimatePresence>
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                </Row>
+                                
                                 <div className="py-5">
                                     <p className="text-sm font-medium text-foreground">Modo de desempenho</p>
                                     <p className="mb-3 mt-0.5 text-xs text-foreground/60">Se o site estiver lento no seu aparelho, escolha Equilibrado ou Desempenho para desligar animações e efeitos pesados.</p>
@@ -479,8 +464,11 @@ export default function SettingsPage() {
                             <div>
                                 <SectionHead title="Seus dados" desc="Pedidos sobre seus dados pessoais (LGPD)." />
                                 <div className="divide-y divide-surface-border">
-                                    <Row title="Exportar ou excluir conta" desc="Peça uma cópia dos seus dados ou a exclusão da conta. A equipe responde pelo chat.">
+                                    <Row title="Exportar dados" desc="Peça uma cópia dos seus dados. A equipe responde pelo chat.">
                                         <button onClick={() => router.push("/chat")} className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] ring-1 ring-surface-border transition-colors hover:bg-foreground/5">Solicitar <ArrowUpRight className="h-3 w-3" /></button>
+                                    </Row>
+                                    <Row title="Excluir conta" desc="Desativa a conta na hora. Você tem 30 dias para desistir antes de os dados serem apagados.">
+                                        <button onClick={() => setDeleteOpen(true)} className="flex h-8 items-center rounded-lg px-3 text-[13px] text-red-400 ring-1 ring-red-500/30 transition-colors hover:bg-red-500/10">Excluir conta</button>
                                     </Row>
                                 </div>
                             </div>
@@ -491,6 +479,8 @@ export default function SettingsPage() {
                     </AnimatePresence>
                 </div>
             </div>
+
+            <DeleteAccountDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} />
 
             <AnimatePresence>
                 {toast && (
@@ -546,4 +536,11 @@ function SectionHead({ title, desc }: { title: string; desc: string }) {
         <p className="mt-1 text-[13px] text-foreground/65">{desc}</p>
     </div>
 );
+}
+
+/** Nome amigável do navegador e sistema deste aparelho, a partir do user agent. */
+function describeDevice(ua: string): { label: string; mobile: boolean } {
+    const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Navegador";
+    const os = /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /iPhone|iPad|iPod/.test(ua) ? "iOS" : /Mac OS X/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "";
+    return { label: os ? `${browser} no ${os}` : browser, mobile: /Android|iPhone|iPad|iPod|Mobile/.test(ua) };
 }

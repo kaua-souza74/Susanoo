@@ -49,3 +49,20 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Não foi possível atualizar o pedido." }, { status: 500 });
   }
 }
+
+/** Apaga só o pedido de site personalizado; a conversa vinculada continua no chat. */
+export async function DELETE(request: NextRequest) {
+  const auth = await authorizeAdminRequest(request);
+  if (!auth.authorized || auth.response) return auth.response;
+  const id = request.nextUrl.searchParams.get("id");
+  if (!id || !isValidUUID(id)) return NextResponse.json({ error: "Pedido inválido." }, { status: 400 });
+  try {
+    const { data, error } = await getAdminServiceClient().from("custom_site_requests")
+      .delete().eq("id", id).select("id").maybeSingle();
+    if (error) return NextResponse.json({ error: "Não foi possível apagar o pedido." }, { status: 500 });
+    if (!data) return NextResponse.json({ error: "Pedido não encontrado." }, { status: 404 });
+    return NextResponse.json({ deleted: data.id }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch {
+    return NextResponse.json({ error: "Não foi possível apagar o pedido." }, { status: 500 });
+  }
+}

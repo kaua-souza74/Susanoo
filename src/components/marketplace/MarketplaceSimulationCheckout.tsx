@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Barcode, Check, Copy, CreditCard, ExternalLink, Loader2, Lock, MessageSquareText, PenLine, QrCode, RotateCcw, ShieldCheck, ShoppingBag, Trash2 } from "lucide-react";
@@ -51,6 +51,8 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
   const methods = real ? METHODS.filter(m => m.key !== "boleto") : METHODS;
   const { items, cartError, removeFromCart } = useCart();
   const [pixOrder, setPixOrder] = useState<PixOrderResponse | null>(null);
+  const [pixDeadline, setPixDeadline] = useState<number | null>(null);
+  const [pixExpired, setPixExpired] = useState(false);
   const [copied, setCopied] = useState(false);
   const [catalog, setCatalog] = useState<SimulationItem[] | null>(null);
   const [checking, setChecking] = useState(false);
@@ -112,12 +114,84 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
       const result = await response.json().catch(() => null);
       if (!response.ok || !result?.orderId) throw new Error(result?.error || "Não foi possível gerar o Pix.");
       setPixOrder(result as PixOrderResponse);
+      if (result.status === "pending") {
+        const createdAt = rememberPendingPix(result.orderId, sessionScope);
+        setPixDeadline(createdAt + PIX_WINDOW_MS);
+      }
       if (result.status === "approved") finishReal();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Não foi possível gerar o Pix.");
     } finally {
       setSubmitting(false);
     }
+  };
+
+  // Quem sai do checkout com um Pix gerado e volta encontra o mesmo QR Code, enquanto ele não vence.
+  const restoredScope = useRef<string | null>(null);
+  useEffect(() => {
+    if (!real || checking || pixOrder || lines.length === 0 || restoredScope.current === sessionScope) return;
+    restoredScope.current = sessionScope;
+    const saved = readPendingPix();
+    if (!saved || saved.scope !== sessionScope) return;
+    const deadline = saved.at + PIX_WINDOW_MS;
+    let active = true;
+    void (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session || !active) return;
+      try {
+        const response = await fetch(`/api/mercadopago/order/${encodeURIComponent(saved.orderId)}`, {
+          headers: { Authorization: `Bearer ${data.session.access_token}` },
+          cache: "no-store",
+        });
+        const result = await response.json().catch(() => null);
+        if (!active) return;
+        if (!response.ok || !result?.status) { if (response.status === 404) forgetPendingPix(); return; }
+        if (result.status === "pending") {
+          setMethod("pix");
+          setStep(1);
+          setPixOrder(result as PixOrderResponse);
+          setPixDeadline(deadline);
+        } else {
+          forgetPendingPix();
+          if (result.status === "approved") finishReal();
+        }
+      } catch { /* Sem conexão: a pessoa ainda pode gerar o Pix de novo. */ }
+    })();
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [real, checking, pixOrder, lines.length, sessionScope]);
+
+  // Prazo de 5 minutos: ao acabar, a ordem é cancelada no Mercado Pago e o QR Code para de valer.
+  useEffect(() => {
+    if (!pixDeadline || pixOrder?.status !== "pending") return;
+    const orderId = pixOrder.orderId;
+    const expire = async () => {
+      setPixExpired(true);
+      forgetPendingPix();
+      resetCheckoutSession(sessionScope);
+      try {
+        const { data } = await supabase.auth.getSession();
+        const response = await fetch(`/api/mercadopago/order/${encodeURIComponent(orderId)}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` },
+        });
+        const result = await response.json().catch(() => null);
+        if (response.ok && result?.status === "approved") { setPixExpired(false); setPixOrder(result as PixOrderResponse); finishReal(); return; }
+      } catch { /* O Mercado Pago ainda vence a ordem sozinho em 30 minutos. */ }
+      setPixOrder((current) => (current && current.orderId === orderId ? { ...current, status: "cancelled", qrCode: null, qrCodeBase64: null, ticketUrl: null } : current));
+    };
+    const remaining = pixDeadline - Date.now();
+    if (remaining <= 0) { void expire(); return; }
+    const timer = window.setTimeout(() => void expire(), remaining);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pixDeadline, pixOrder?.orderId, pixOrder?.status]);
+
+  const startNewPix = () => {
+    setPixOrder(null);
+    setPixDeadline(null);
+    setPixExpired(false);
+    setError(null);
   };
 
   // Acompanha o Pix até o Mercado Pago confirmar (o webhook também libera a compra).
@@ -136,6 +210,7 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
         const result = await response.json().catch(() => null);
         if (!active || !response.ok || !result?.status) return;
         setPixOrder(result as PixOrderResponse);
+        if (result.status !== "pending") { forgetPendingPix(); resetCheckoutSession(sessionScope); }
         if (result.status === "approved") finishReal();
       } catch { /* Uma falha pontual não interrompe o acompanhamento. */ }
     }, PIX_POLL_MS);
@@ -276,7 +351,7 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
                     </div>
 
                     {real && method === "pix" && pixOrder && (
-                      <PixPanel order={pixOrder} copied={copied} onCopy={() => void copyPix()} amount={money(chargeCents)} />
+                      <PixPanel order={pixOrder} copied={copied} onCopy={() => void copyPix()} amount={money(chargeCents)} deadline={pixDeadline} expired={pixExpired} onRetry={startNewPix} />
                     )}
                     {real && method === "card" && payment && chargeCents < CARD_MIN_AMOUNT_IN_CENTS && (
                       <p role="status" className="mt-4 rounded-2xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3 text-[13px] text-amber-200/90">
@@ -316,7 +391,7 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
                     </ol>
                   </div>
 
-                  <button type="button" onClick={() => { setStep(0); setPixOrder(null); }} className="inline-flex items-center gap-1.5 text-[13px] text-foreground/70 transition-colors hover:text-foreground">
+                  <button type="button" onClick={() => { setStep(0); startNewPix(); }} className="inline-flex items-center gap-1.5 text-[13px] text-foreground/70 transition-colors hover:text-foreground">
                     <ArrowLeft className="h-3.5 w-3.5" /> Voltar ao carrinho
                   </button>
                 </motion.section>
@@ -428,7 +503,7 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
 
                 <div className="space-y-2.5 border-t border-surface-border bg-background/40 p-5">
                   <MercadoPagoBadge />
-                  <span className="flex items-center gap-1.5 text-xs text-foreground/60"><RotateCcw className="h-3 w-3" /> Garantia de 7 dias</span>
+                  <span className="flex items-center gap-1.5 text-xs text-foreground/60"><RotateCcw className="h-3 w-3" /> 7 dias de suporte</span>
                   <span className="flex items-center gap-1.5 text-xs text-foreground/60"><MessageSquareText className="h-3 w-3" /> Suporte pelo chat durante todo o projeto</span>
                 </div>
               </motion.div>
@@ -493,6 +568,43 @@ function AnimatedCheck() {
   );
 }
 
+const PENDING_PIX_KEY = "susanoo_pending_pix";
+const PENDING_PIX_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+const PIX_WINDOW_MS = 5 * 60 * 1000;
+
+function rememberPendingPix(orderId: string, scope: string): number {
+  // Reaproveitar a mesma ordem (clique repetido) mantém o horário original.
+  const previous = readPendingPix();
+  const at = previous && previous.orderId === orderId ? previous.at : Date.now();
+  try { localStorage.setItem(PENDING_PIX_KEY, JSON.stringify({ orderId, scope, at })); } catch { /* Armazenamento indisponível. */ }
+  return at;
+}
+
+/** Depois que um Pix vence ou falha, o próximo precisa de uma ordem nova no Mercado Pago. */
+function resetCheckoutSession(scope: string) {
+  try { sessionStorage.removeItem(`susanoo_mp_checkout_marketplace-cart_${scope}`); } catch { /* Armazenamento indisponível. */ }
+}
+
+function forgetPendingPix() {
+  try { localStorage.removeItem(PENDING_PIX_KEY); } catch { /* Armazenamento indisponível. */ }
+}
+
+function readPendingPix(): { orderId: string; scope: string; at: number } | null {
+  try {
+    const raw = localStorage.getItem(PENDING_PIX_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { orderId?: unknown; scope?: unknown; at?: unknown };
+    if (typeof parsed.orderId !== "string" || typeof parsed.scope !== "string" || typeof parsed.at !== "number" || Date.now() - parsed.at > PENDING_PIX_MAX_AGE_MS) {
+      forgetPendingPix();
+      return null;
+    }
+    return { orderId: parsed.orderId, scope: parsed.scope, at: parsed.at };
+  } catch {
+    return null;
+  }
+}
+
 function hashIds(ids: string[]): string {
   let hash = 0;
   for (const char of ids.join("|")) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
@@ -509,24 +621,41 @@ function checkoutSessionFor(scope: string): string {
   return created;
 }
 
-function PixPanel({ order, copied, onCopy, amount }: { order: PixOrderResponse; copied: boolean; onCopy: () => void; amount: string }) {
-  const failed = order.status === "rejected" || order.status === "cancelled";
+function PixPanel({ order, copied, onCopy, amount, deadline, expired, onRetry }: { order: PixOrderResponse; copied: boolean; onCopy: () => void; amount: string; deadline: number | null; expired: boolean; onRetry: () => void }) {
+  const failed = expired || order.status === "rejected" || order.status === "cancelled";
+  const remaining = useCountdown(failed ? null : deadline);
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }} className="mt-4 rounded-2xl border border-surface-border bg-surface p-5 sm:p-6">
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
         <div className="mx-auto flex h-48 w-48 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-2 sm:mx-0">
-          {order.qrCodeBase64
+          {failed
+            ? <QrCode className="h-10 w-10 text-neutral-300" aria-hidden="true" />
+            : order.qrCodeBase64
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={`data:image/png;base64,${order.qrCodeBase64}`} alt="QR Code do Pix" className="h-full w-full" />
             : <Loader2 className="h-6 w-6 animate-spin text-neutral-400" aria-label="Gerando QR Code" />}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">{failed ? "Pix não concluído" : "Pague com Pix"}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-medium">{expired ? "Pix expirado" : failed ? "Pix não concluído" : "Pague com Pix"}</p>
+            {remaining !== null && (
+              <span className={`rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${remaining <= 60_000 ? "bg-red-500/10 text-red-400" : "bg-foreground/[0.06] text-foreground/70"}`} aria-live="off">
+                Expira em {formatRemaining(remaining)}
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-[13px] leading-relaxed text-foreground/65">
             {failed
-              ? "O Mercado Pago não confirmou este Pix. Volte ao carrinho e gere um novo."
+              ? expired
+                ? "O prazo de 5 minutos acabou e este QR Code não vale mais. Gere um novo para pagar."
+                : "O Mercado Pago não confirmou este Pix. Gere um novo para tentar de novo."
               : `Abra o app do seu banco, escaneie o QR Code ou use o Pix copia e cola. Valor: ${amount}.`}
           </p>
+          {failed && (
+            <button type="button" onClick={onRetry} className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-foreground px-3.5 text-[13px] font-medium text-background transition-opacity hover:opacity-90">
+              <RotateCcw className="h-3.5 w-3.5" /> Gerar novo Pix
+            </button>
+          )}
           {!failed && (
             <>
               <div className="mt-4 rounded-lg border border-surface-border bg-background/60 p-3 font-mono text-[11px] leading-relaxed text-foreground/70 break-all">
@@ -551,4 +680,19 @@ function PixPanel({ order, copied, onCopy, amount }: { order: PixOrderResponse; 
       </div>
     </motion.div>
   );
+}
+
+function useCountdown(deadline: number | null): number | null {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!deadline) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [deadline]);
+  return deadline ? Math.max(0, deadline - now) : null;
+}
+
+function formatRemaining(ms: number): string {
+  const total = Math.ceil(ms / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }

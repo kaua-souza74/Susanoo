@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   Calendar,
   Check,
+  Compass,
   Inbox,
   LogOut,
   Menu,
@@ -18,7 +19,6 @@ import {
   Moon,
   ShoppingBag,
   Sparkles,
-  Store,
   User,
   WandSparkles,
   X,
@@ -27,6 +27,7 @@ import { supabase } from "@/lib/supabase";
 import { useTheme } from "@/components/theme-provider";
 import { isUserAdmin } from "@/lib/admin/access";
 import { getProfileAccountType } from "@/lib/commerce/account-role";
+import AccountDeletionGuard from "@/components/account/AccountDeletionGuard";
 
 type UserType = "Comércio" | "Desenvolvedor";
 
@@ -196,6 +197,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           <p className="text-xs font-bold text-foreground md:text-sm">{globalToast}</p>
         </div>
       ) : null}
+      <AccountDeletionGuard />
     </div>
   );
 }
@@ -224,14 +226,14 @@ function SidebarContent({ userType, pathname, accountName, accountAvatarUrl, unr
             <>
               <NavItem onNavigate={onNavigate} compact={compact} icon={<Sparkles className="h-5 w-5" />} label="Painel" active={pathname === "/dashboard"} href="/dashboard" />
               <NavItem onNavigate={onNavigate} compact={compact} icon={<Inbox className="h-5 w-5" />} label="Pedidos" active={Boolean(pathname === "/orders" || pathname === "/requests")} href="/orders" />
-              <NavItem onNavigate={onNavigate} compact={compact} icon={<Store className="h-5 w-5" />} label="Marketplace" active={pathname === "/marketplace"} href="/marketplace" />
+              <NavItem onNavigate={onNavigate} compact={compact} icon={<Compass className="h-5 w-5" />} label="Marketplace" active={pathname === "/marketplace"} href="/marketplace" />
               <NavItem onNavigate={onNavigate} compact={compact} icon={<ShoppingBag className="h-5 w-5" />} label="Minhas compras" active={pathname === "/projects" || Boolean(pathname?.startsWith("/projects/"))} href="/projects" />
               <NavItem onNavigate={onNavigate} compact={compact} icon={<Plus className="h-5 w-5" />} label="Publicar site" active={Boolean(pathname?.includes("/add-site"))} href="/dashboard/add-site" />
               <NavItem onNavigate={onNavigate} compact={compact} badge={unreadChatCount} icon={<MessageSquareText className="h-5 w-5" />} label="Chat" active={pathname === "/chat"} href="/chat" />
             </>
           ) : (
             <>
-              <NavItem onNavigate={onNavigate} compact={compact} icon={<Sparkles className="h-5 w-5" />} label="Marketplace" active={pathname === "/marketplace"} href="/marketplace" />
+              <NavItem onNavigate={onNavigate} compact={compact} icon={<Compass className="h-5 w-5" />} label="Marketplace" active={pathname === "/marketplace"} href="/marketplace" />
               <NavItem onNavigate={onNavigate} compact={compact} icon={<User className="h-5 w-5" />} label="Profissionais" active={pathname === "/developers" || Boolean(pathname?.startsWith("/developers/"))} href="/developers" />
               <NavItem onNavigate={onNavigate} compact={compact} icon={<ShoppingBag className="h-5 w-5" />} label="Minhas compras" active={pathname === "/projects" || Boolean(pathname?.startsWith("/projects/"))} href="/projects" />
               <NavItem onNavigate={onNavigate} compact={compact} icon={<WandSparkles className="h-5 w-5" />} label="Solicitações" active={pathname === "/requests"} href="/requests" />

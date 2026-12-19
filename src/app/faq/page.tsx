@@ -52,10 +52,6 @@ const FAQ_ITEMS = [
       {
         q: "Por quanto tempo posso pedir ajuda depois da publicação?",
         a: "Você tem 7 dias após a entrega para pedir suporte técnico e ajuda com dúvidas ou ajustes iniciais, sem custo adicional."
-      },
-      {
-        q: "Quando o profissional recebe o pagamento?",
-        a: "O valor fica retido pela plataforma até você revisar o site e confirmar que as etapas combinadas foram concluídas. Depois, o pagamento é liberado ao profissional."
       }
     ]
   }

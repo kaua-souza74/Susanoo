@@ -9,15 +9,8 @@ export const services = {
   },
 } as const;
 
-// Temporary internal item: deliberately excluded from the public catalog above.
+// Itens internos: fora do catálogo público acima.
 const internalServices = {
-  "internal-production-test": {
-    id: "internal-production-test",
-    name: "Teste interno de pagamento",
-    description: "Operação interna e temporária para validar o pagamento real de R$ 1,00.",
-    priceInCents: 100,
-    deliveryLabel: "Teste interno — não inclui um projeto",
-  },
   // Carrinho do marketplace: o valor vem dos anúncios, calculado no servidor.
   "marketplace-cart": {
     id: "marketplace-cart",

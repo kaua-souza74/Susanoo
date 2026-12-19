@@ -9,8 +9,6 @@ import {
   Rocket,
   Monitor,
   BadgeCheck,
-  Quote,
-  Star,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
@@ -19,8 +17,13 @@ import { Logo } from "@/components/logo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useScroll, useTransform } from "framer-motion";
-import { ShaderAnimation } from "@/components/ui/shader-animation";
-import StatsCounter from "@/components/StatsCounter";
+import dynamic from "next/dynamic";
+
+// Three.js só é carregado no navegador, fora do HTML inicial da home.
+const ShaderAnimation = dynamic(
+  () => import("@/components/ui/shader-animation").then((m) => m.ShaderAnimation),
+  { ssr: false, loading: () => null },
+);
 import FlipText from "@/components/FlipText";
 
 const EXPERIENCE_PHRASES = [
@@ -121,18 +124,10 @@ export default function Home() {
         className="relative z-10 border-t border-surface-border bg-background px-4 py-16 md:px-6 md:py-24 shadow-[0_-30px_60px_rgba(0,0,0,0.95)]"
       >
         <div className="mx-auto max-w-7xl">
-          <div className="mb-10 flex flex-col gap-4 text-center md:mb-14 md:flex-row md:items-end md:justify-between md:text-left">
-            <div><p className="mb-3 text-xs font-black uppercase tracking-[0.24em] text-accent">A experiência Susanoo</p><h2 className="text-3xl font-black uppercase italic tracking-tighter md:text-5xl">Um processo claro, do começo à publicação.</h2></div>
-            <div className="flex justify-center gap-1 text-accent md:justify-end"><Star className="h-5 w-5 fill-current" /><Star className="h-5 w-5 fill-current" /><Star className="h-5 w-5 fill-current" /><Star className="h-5 w-5 fill-current" /><Star className="h-5 w-5 fill-current" /></div>
+          <div className="mb-10 text-center md:mb-14 md:text-left">
+            <p className="mb-3 text-xs font-black uppercase tracking-[0.24em] text-accent">A experiência Susanoo</p><h2 className="text-3xl font-black uppercase italic tracking-tighter md:text-5xl">Um processo claro, do começo à publicação.</h2>
           </div>
-          <div className="grid gap-4 md:grid-cols-3">
-            {[
-              ["\"O processo foi muito mais claro do que eu esperava. Hoje meu site finalmente representa a qualidade do meu negócio.\"", "Marina A.", "Empreendedora"],
-              ["\"A Susanoo transformou uma ideia solta em uma presença digital profissional, rápida e muito bonita.\"", "Rafael M.", "Fundador de marca"],
-              ["\"Ter acompanhamento em cada etapa fez toda a diferença. Foi simples, seguro e o resultado superou as expectativas.\"", "Camila R.", "Gestora comercial"],
-            ].map(([quote, name, role]) => <article key={name} className="rounded-[2rem] border border-surface-border bg-background p-7 shadow-sm md:p-8"><Quote className="mb-6 h-8 w-8 text-accent/50" /><p className="min-h-28 text-base font-bold leading-relaxed text-foreground/75">{quote}</p><div className="mt-7 border-t border-surface-border pt-5"><p className="font-black">{name}</p><p className="mt-1 text-xs font-bold uppercase tracking-wider text-foreground/40">{role}</p></div></article>)}
-          </div>
-          <div className="mt-8 grid grid-cols-1 divide-y divide-surface-border rounded-[1.75rem] border border-surface-border bg-background md:grid-cols-3 md:divide-x md:divide-y-0">
+          <div className="grid grid-cols-1 divide-y divide-surface-border rounded-[1.75rem] border border-surface-border bg-background md:grid-cols-3 md:divide-x md:divide-y-0">
             {[["Atendimento", "Conversa direta durante o projeto"], ["Projeto", "Etapas acompanhadas pelo painel"], ["Publicação", "Da primeira conversa ao site no ar"]].map(([label, value]) => <div key={label} className="flex items-center justify-center gap-3 px-6 py-5 text-center"><BadgeCheck className="h-5 w-5 shrink-0 text-accent" /><span><span className="block text-xs font-black uppercase tracking-wider text-foreground/40">{label}</span><span className="text-sm font-black">{value}</span></span></div>)}
           </div>
         </div>
@@ -214,15 +209,7 @@ export default function Home() {
       {/* Social Proof */}
       <section className="relative z-10 overflow-hidden bg-[#070707] px-4 py-20 text-white md:px-6 md:py-28">
         <div className="pointer-events-none absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/20 blur-[110px]" aria-hidden="true" />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-12 text-center lg:grid-cols-[0.8fr_1.2fr] lg:text-left">
-          <div>
-            <p className="mb-3 text-[10px] font-black uppercase tracking-[0.3em] text-violet-400">Resultados que ganham forma</p>
-            <div className="flex items-baseline justify-center gap-3 lg:justify-start">
-              <StatsCounter value={1200} suffix="+" className="text-6xl font-black italic tracking-[-0.07em] sm:text-7xl md:text-8xl" />
-            </div>
-            <p className="mt-2 text-sm font-bold uppercase tracking-[0.18em] text-white/45">clientes atendidos</p>
-          </div>
-
+        <div className="relative mx-auto max-w-5xl text-center">
           <div className="rounded-[2rem] bg-white/[0.035] px-5 py-10 ring-1 ring-inset ring-white/10 sm:px-10 md:py-14">
             <p className="mb-5 text-[10px] font-black uppercase tracking-[0.28em] text-white/35">A experiência Susanoo</p>
             <FlipText phrases={EXPERIENCE_PHRASES} className="text-3xl font-black uppercase italic leading-[0.95] tracking-[-0.045em] sm:text-4xl md:text-5xl" />
