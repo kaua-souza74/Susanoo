@@ -42,11 +42,11 @@ const STEPS = [
 const FAQ = [
   {
     q: "Quanto custa um site?",
-    a: "Modelos prontos a partir de [R$ ___]. Sites sob medida a partir de [R$ ___], com o valor final definido no plano que você aprova antes de começar.",
+    a: "Depende do modelo ou do projeto. Os valores começam em torno de R$ 200. No site sob medida, o valor final fica definido no plano que você aprova antes de começar.",
   },
   {
     q: "Preciso ter domínio e hospedagem?",
-    a: "[Explicar o que a Susanoo faz e o que fica com o cliente.]",
+    a: "Não para começar. No site sob medida, colocamos o site no ar no seu domínio na etapa de publicação. O que está incluído de domínio e hospedagem fica combinado no plano, antes de você aprovar.",
   },
   {
     q: "Como acompanho meu projeto?",
@@ -137,7 +137,7 @@ export default function Home() {
                 icon: LayoutTemplate,
                 title: "Modelo pronto",
                 text: "Um site já desenhado para o seu tipo de negócio. Você troca textos, fotos e cores e publica mais rápido.",
-                price: "A partir de [R$ ___]",
+                price: "A partir de R$ 200",
                 cta: "Ver modelos",
                 href: "/marketplace",
               },
@@ -145,7 +145,7 @@ export default function Home() {
                 icon: PencilRuler,
                 title: "Site sob medida",
                 text: "Conte seu objetivo e receba um plano com prazo e investimento antes de começar. Prazo mínimo de 7 dias.",
-                price: "A partir de [R$ ___]",
+                price: "A partir de R$ 200",
                 cta: "Pedir orçamento",
                 href: CLIENT_SIGNUP,
               },
@@ -254,7 +254,6 @@ export default function Home() {
         <Link href={CLIENT_SIGNUP} className={primaryButton}>
           Quero meu site <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
         </Link>
-        <p className="mt-6 text-sm font-medium text-foreground/65">Prefere conversar antes? [canal de contato sem login, ex.: WhatsApp ou e-mail]</p>
       </section>
 
       {/* Rodapé */}
