@@ -28,6 +28,12 @@ function relative(v?: string | null) {
   const mo = Math.floor(d / 30);
   return mo < 12 ? `há ${mo} ${mo === 1 ? "mês" : "meses"}` : `há ${Math.floor(mo / 12)} ${Math.floor(mo / 12) === 1 ? "ano" : "anos"}`;
 }
+const ROLE = {
+  admin: { label: "Admin", tone: "bg-accent/10 text-accent" },
+  developer: { label: "Desenvolvedor", tone: "bg-sky-500/10 text-sky-700 dark:text-sky-300" },
+  client: { label: "Cliente", tone: "bg-foreground/[0.06] text-foreground/70" },
+} as const;
+const roleOf = (role: string) => ROLE[role === "admin" || role === "developer" ? role : "client"];
 const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 function Avatar({ c, size = "h-10 w-10 text-sm" }: { c: Client; size?: string }) {
@@ -45,7 +51,7 @@ export default function AdminClients() {
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "new" | "admins">("all");
+  const [filter, setFilter] = useState<"all" | "client" | "developer" | "admin" | "new">("all");
   const [selected, setSelected] = useState<Client | null>(null);
   const [projects, setProjects] = useState<ClientProject[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(false);
@@ -111,13 +117,13 @@ export default function AdminClients() {
       const d = new Date(today); d.setDate(d.getDate() - (29 - i));
       return { label: d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }).replace(".", ""), value: byDay.get(d.toISOString().slice(0, 10)) ?? 0 };
     });
-    return { recent, prev, series, admins: clients.filter((c) => c.role === "admin").length, withPhoto: clients.filter((c) => c.avatar_url).length };
+    return { recent, prev, series, admins: clients.filter((c) => c.role === "admin").length, developers: clients.filter((c) => c.role === "developer").length, withPhoto: clients.filter((c) => c.avatar_url).length };
   }, [clients, now]);
 
   const list = useMemo(() => {
     const q = norm(query.trim());
     return clients
-      .filter((c) => filter === "all" || (filter === "admins" ? c.role === "admin" : c.created_at && now - new Date(c.created_at).getTime() < 30 * DAY))
+      .filter((c) => filter === "all" || (filter === "new" ? c.created_at && now - new Date(c.created_at).getTime() < 30 * DAY : roleOf(c.role) === ROLE[filter]))
       .filter((c) => !q || norm(`${c.name ?? ""} ${c.email ?? ""}`).includes(q))
       .sort((a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime());
   }, [clients, query, filter, now]);
@@ -148,7 +154,7 @@ export default function AdminClients() {
               <SpotlightCard className="p-5">
                 <div className="flex items-center justify-between text-[13px] text-foreground/60">Total de contas <Users className="h-4 w-4" /></div>
                 <p className="mt-2 text-3xl font-semibold tracking-tight"><CountUp value={clients.length} /></p>
-                <p className="mt-1 text-xs text-foreground/55">{stats.admins} {stats.admins === 1 ? "administrador" : "administradores"} entre elas</p>
+                <p className="mt-1 text-xs text-foreground/55">{clients.length - stats.developers - stats.admins} clientes, {stats.developers} devs e {stats.admins} {stats.admins === 1 ? "admin" : "admins"}</p>
               </SpotlightCard>
               <SpotlightCard className="p-5">
                 <div className="flex items-center justify-between text-[13px] text-foreground/60">Novos em 30 dias <UserPlus className="h-4 w-4" /></div>
@@ -175,9 +181,9 @@ export default function AdminClients() {
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/45" />
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nome ou e-mail" aria-label="Buscar cliente" className="w-full rounded-lg border border-surface-border bg-surface py-2.5 pl-10 pr-3 text-sm placeholder:text-foreground/45 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20" />
             </div>
-            <div role="tablist" aria-label="Filtrar clientes" className="flex gap-1 rounded-lg border border-surface-border bg-surface p-1">
-              {([["all", "Todos", clients.length], ["new", "Novos", stats.recent], ["admins", "Admins", stats.admins]] as const).map(([key, label, n]) => (
-                <button key={key} role="tab" aria-selected={filter === key} onClick={() => setFilter(key)} className={`relative rounded-md px-3 py-1.5 text-sm transition-colors ${filter === key ? "text-foreground" : "text-foreground/60 hover:text-foreground"}`}>
+            <div role="tablist" aria-label="Filtrar clientes" className="flex max-w-full gap-1 overflow-x-auto rounded-lg border border-surface-border bg-surface p-1">
+              {([["all", "Todos", clients.length], ["client", "Clientes", clients.length - stats.developers - stats.admins], ["developer", "Devs", stats.developers], ["admin", "Admins", stats.admins], ["new", "Novos", stats.recent]] as const).map(([key, label, n]) => (
+                <button key={key} role="tab" aria-selected={filter === key} onClick={() => setFilter(key)} className={`relative shrink-0 rounded-md px-3 py-1.5 text-sm transition-colors ${filter === key ? "text-foreground" : "text-foreground/60 hover:text-foreground"}`}>
                   {filter === key && <motion.span layoutId="client-filter" className="absolute inset-0 rounded-md bg-foreground/[0.08]" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
                   <span className="relative">{label} <span className="tabular-nums text-foreground/50">{n}</span></span>
                 </button>
@@ -187,7 +193,7 @@ export default function AdminClients() {
 
           <div className="mt-4 overflow-hidden rounded-2xl border border-surface-border bg-surface">
             <div className="hidden grid-cols-[1fr_1fr_140px_110px] gap-4 border-b border-surface-border px-5 py-3 text-xs text-foreground/55 md:grid">
-              <span>Cliente</span><span>E-mail</span><span>Cadastro</span><span className="text-right">Tipo</span>
+              <span>Conta</span><span>E-mail</span><span>Cadastro</span><span className="text-right">Tipo</span>
             </div>
             {list.length === 0 ? (
               <div className="flex flex-col items-center px-6 py-16 text-center">
@@ -210,7 +216,7 @@ export default function AdminClients() {
                       <span className="hidden truncate text-sm text-foreground/70 md:block">{c.email || "—"}</span>
                       <span className="hidden text-sm text-foreground/70 md:block" title={shortDate(c.created_at)}>{relative(c.created_at)}</span>
                       <span className="text-right">
-                        <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] ${c.role === "admin" ? "bg-accent/10 text-accent" : "bg-foreground/[0.06] text-foreground/70"}`}>{c.role === "admin" ? "Admin" : "Cliente"}</span>
+                        <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] ${roleOf(c.role).tone}`}>{roleOf(c.role).label}</span>
                       </span>
                     </button>
                   </motion.li>
@@ -235,7 +241,7 @@ export default function AdminClients() {
                     <Avatar c={selected} size="h-14 w-14 text-lg" />
                     <div className="min-w-0">
                       <h2 className="truncate text-lg font-semibold">{selected.name || "Sem nome"}</h2>
-                      <p className="text-xs text-foreground/55">{selected.role === "admin" ? "Administrador" : "Cliente"} · desde {shortDate(selected.created_at)}</p>
+                      <p className="text-xs text-foreground/55">{roleOf(selected.role).label} · desde {shortDate(selected.created_at)}</p>
                     </div>
                   </div>
                   <button type="button" onClick={() => setSelected(null)} aria-label="Fechar" className="flex h-8 w-8 items-center justify-center rounded-lg text-foreground/60 hover:bg-foreground/[0.06] hover:text-foreground"><X className="h-4 w-4" /></button>
@@ -268,7 +274,7 @@ export default function AdminClients() {
                     ) : projectsError ? (
                       <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/5 p-4 text-sm text-red-600 dark:text-red-400">{projectsError} <button type="button" onClick={() => void openClient(selected)} className="underline">Tentar de novo</button></p>
                     ) : projects.length === 0 ? (
-                      <p className="rounded-xl border border-dashed border-surface-border p-6 text-center text-sm text-foreground/55">Este cliente ainda não comprou nenhum site.</p>
+                      <p className="rounded-xl border border-dashed border-surface-border p-6 text-center text-sm text-foreground/55">Esta conta ainda não comprou nenhum site.</p>
                     ) : (
                       <ul className="space-y-3">
                         {projects.map((p) => {
