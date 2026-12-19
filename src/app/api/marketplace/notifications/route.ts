@@ -3,12 +3,12 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
+import { ADMIN_NOTIFICATION_RECIPIENT_ID } from "@/lib/admin/notification-recipient";
 import { getAdminServiceClient, isValidUUID } from "@/lib/admin/server";
 import { isSameOriginRequest } from "@/lib/request-origin";
 
 export const runtime = "nodejs";
 
-const ADMIN_NOTIFICATION_RECIPIENT_ID = "f981bed8-1965-478b-84d1-c7de041731dc";
 const NOTIFICATION_NAMESPACE = "4f74a846-6b5a-4cd8-a688-fc7d7bb4f5aa";
 
 function json(body: unknown, status = 200) {

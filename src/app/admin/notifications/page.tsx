@@ -195,6 +195,7 @@ export default function AdminNotifications() {
                                                     </h3>
                                                     <p className="text-xs text-foreground/60 mt-1 leading-relaxed">{notif.content}</p>
                                                     {notif.type === "marketplace_submission" && <Link href="/admin/marketplace" className="mt-2 inline-flex text-xs font-bold text-accent hover:underline">Abrir moderação do Marketplace</Link>}
+                                                    {notif.type === "payout_request" && <Link href="/admin/payouts" className="mt-2 inline-flex text-xs font-bold text-accent hover:underline">Abrir repasses</Link>}
                                                     <span className="text-[10px] text-foreground/30 font-medium block mt-2">
                                                         {new Date(notif.created_at).toLocaleString('pt-BR')}
                                                     </span>

@@ -3,6 +3,13 @@ import { authorizeAdminRequest, getAdminServiceClient, isValidUUID } from "@/lib
 import { getDeveloperBalance } from "@/lib/payouts/balance";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
+
+/** Avisa o desenvolvedor. Uma falha aqui não desfaz a ação já salva. */
+async function notifyDeveloper(devId: string, title: string, content: string) {
+  const { error } = await getAdminServiceClient().from("notifications").insert({ title, content, type: "payout_update", read: false, user_id: devId });
+  if (error) console.error(JSON.stringify({ route: "admin/payouts", stage: "notify_failed", dev_id: devId }));
+}
+
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: NO_STORE });
 
 /**
@@ -15,16 +22,20 @@ export async function GET(request: NextRequest) {
 
   try {
     const db = getAdminServiceClient();
-    const [accounts, sellers, payouts] = await Promise.all([
+    const [accounts, sellers, payouts, requests] = await Promise.all([
       db.from("developer_payout_accounts").select("user_id,holder_name,document_type,document,pix_key_type,pix_key,status,review_note,updated_at"),
       db.from("marketplace_purchases").select("dev_id").not("dev_id", "is", null).limit(5000),
       db.from("developer_payouts").select("id,dev_id,amount_cents,status,reference,note,paid_at").order("paid_at", { ascending: false }).limit(100),
+      db.from("developer_payout_requests").select("id,dev_id,amount_cents,created_at").eq("status", "requested"),
     ]);
-    if (accounts.error || sellers.error || payouts.error) return json({ error: "Não foi possível carregar os repasses." }, 500);
+    if (accounts.error || sellers.error || payouts.error || requests.error) return json({ error: "Não foi possível carregar os repasses." }, 500);
 
     const devIds = new Set<string>();
     for (const row of accounts.data ?? []) devIds.add(row.user_id);
     for (const row of sellers.data ?? []) if (row.dev_id) devIds.add(row.dev_id);
+
+    const requestByDev = new Map((requests.data ?? []).map((r) => [r.dev_id, r]));
+    for (const id of requestByDev.keys()) devIds.add(id);
 
     const ids = [...devIds];
     const { data: profiles, error: profilesError } = ids.length
@@ -41,10 +52,11 @@ export async function GET(request: NextRequest) {
         name: person?.deleted_at ? "Conta excluída" : person?.name ?? null,
         email: person?.deleted_at ? null : person?.email ?? null,
         account: accountByDev.get(id) ?? null,
+        request: requestByDev.get(id) ?? null,
         balance: await getDeveloperBalance(id),
       };
     }));
-    developers.sort((a, b) => b.balance.availableCents - a.balance.availableCents);
+    developers.sort((a, b) => Number(Boolean(b.request)) - Number(Boolean(a.request)) || b.balance.availableCents - a.balance.availableCents);
 
     return json({
       developers,
@@ -58,7 +70,8 @@ export async function GET(request: NextRequest) {
 /**
  * Ações da equipe:
  * - review: aprova ou recusa a conta de recebimento;
- * - pay: registra um Pix já enviado (não envia dinheiro, só anota);
+ * - pay: registra um Pix já enviado (não envia dinheiro, só anota) e fecha o pedido de saque aberto;
+ * - reject_request: recusa um pedido de saque, com motivo;
  * - reverse: marca um repasse registrado como desfeito.
  */
 export async function POST(request: NextRequest) {
@@ -98,7 +111,24 @@ export async function POST(request: NextRequest) {
     if (amountCents > balance.availableCents) return json({ error: "O valor passa do saldo disponível deste desenvolvedor." }, 409);
 
     const { error } = await db.from("developer_payouts").insert({ dev_id: devId, amount_cents: amountCents, reference, created_by: auth.userId ?? null });
+    if (error?.code === "23505") return json({ error: "Este comprovante já foi registrado para este desenvolvedor." }, 409);
     if (error) return json({ error: "Não foi possível registrar o repasse." }, 500);
+    const amount = (amountCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    await notifyDeveloper(devId, "Repasse enviado", `Enviamos ${amount} por Pix para a sua conta. Comprovante: ${reference}.`);
+    return json({ ok: true });
+  }
+
+  if (body.action === "reject_request") {
+    const requestId = String(body.requestId ?? "");
+    const note = typeof body.note === "string" ? body.note.trim().slice(0, 300) : "";
+    if (!isValidUUID(requestId)) return json({ error: "Pedido inválido." }, 400);
+    if (!note) return json({ error: "Explique o motivo da recusa para o desenvolvedor." }, 400);
+    const { data, error } = await db.from("developer_payout_requests")
+      .update({ status: "rejected", review_note: note, resolved_at: new Date().toISOString() })
+      .eq("id", requestId).eq("status", "requested").select("dev_id").maybeSingle();
+    if (error) return json({ error: "Não foi possível recusar o pedido." }, 500);
+    if (!data) return json({ error: "Pedido não encontrado ou já resolvido." }, 404);
+    await notifyDeveloper(data.dev_id, "Pedido de saque recusado", `Motivo: ${note}`);
     return json({ ok: true });
   }
 

@@ -23,8 +23,11 @@ type Balance = {
   availableCents: number;
   paidOutCents: number;
   salesCount: number;
-  nextReleaseAt: string | null;
+  releases: { cents: number; releaseAt: string; name: string | null }[];
 };
+
+type HoldDays = { pix: number; card: number };
+type LastRequest = { amountCents: number; status: "requested" | "paid" | "rejected"; reviewNote: string | null; createdAt: string };
 
 type Payout = { id: string; amountCents: number; status: "paid" | "reversed"; reference: string | null; paidAt: string };
 
@@ -50,7 +53,7 @@ async function fetchPayouts() {
   const response = await fetch("/api/developer/payouts", { headers: await authHeaders(), cache: "no-store" });
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.error ?? "Não foi possível carregar seus recebimentos.");
-  return data as { account: Account | null; balance: Balance; holdDays: number; payouts: Payout[] };
+  return data as { account: Account | null; balance: Balance; holdDays: HoldDays; lastRequest: LastRequest | null; payouts: Payout[] };
 }
 
 export default function PayoutSettings({ inputCls }: { inputCls: string }) {
@@ -58,7 +61,10 @@ export default function PayoutSettings({ inputCls }: { inputCls: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [balance, setBalance] = useState<Balance | null>(null);
-  const [holdDays, setHoldDays] = useState(30);
+  const [holdDays, setHoldDays] = useState<HoldDays>({ pix: 8, card: 30 });
+  const [lastRequest, setLastRequest] = useState<LastRequest | null>(null);
+  const [requesting, setRequesting] = useState(false);
+  const [requestError, setRequestError] = useState<string | null>(null);
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -69,6 +75,7 @@ export default function PayoutSettings({ inputCls }: { inputCls: string }) {
     setAccount(data.account);
     setBalance(data.balance);
     setHoldDays(data.holdDays);
+    setLastRequest(data.lastRequest);
     setPayouts(data.payouts ?? []);
     setEditing(!data.account);
   }).catch((error: unknown) => {
@@ -101,6 +108,21 @@ export default function PayoutSettings({ inputCls }: { inputCls: string }) {
     }
   };
 
+  const requestPayout = async () => {
+    setRequestError(null);
+    setRequesting(true);
+    try {
+      const response = await fetch("/api/developer/payouts", { method: "POST", headers: await authHeaders() });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.error ?? "Não foi possível pedir o saque.");
+      await load();
+    } catch (error) {
+      setRequestError(error instanceof Error ? error.message : "Não foi possível pedir o saque.");
+    } finally {
+      setRequesting(false);
+    }
+  };
+
   if (loading) return <p className="text-sm text-foreground/60">Carregando recebimentos...</p>;
   if (loadError) {
     return (
@@ -111,6 +133,15 @@ export default function PayoutSettings({ inputCls }: { inputCls: string }) {
     );
   }
 
+  const openRequest = lastRequest?.status === "requested" ? lastRequest : null;
+  const available = balance?.availableCents ?? 0;
+  const payoutHint = openRequest
+    ? `Você pediu ${brl(openRequest.amountCents)} em ${date(openRequest.createdAt)}. A equipe vai enviar o Pix e você recebe um aviso aqui no site.`
+    : account?.status !== "verified"
+      ? "Cadastre sua conta Pix e espere a aprovação para pedir o saque."
+      : available <= 0
+        ? "Quando uma venda for liberada, você pode pedir o saque aqui."
+        : "O saque é de todo o saldo disponível, por Pix, para a conta aprovada.";
   const status = account ? STATUS[account.status] : null;
 
   return (
@@ -118,14 +149,14 @@ export default function PayoutSettings({ inputCls }: { inputCls: string }) {
       <div>
         <h2 className="text-lg font-semibold">Recebimentos</h2>
         <p className="mt-1 text-sm text-foreground/65">
-          A Susanoo recebe o pagamento do cliente e repassa a sua parte por Pix. Cada venda fica retida por {holdDays} dias por causa de estornos e contestações, e depois entra no seu saldo.
+          A Susanoo recebe o pagamento do cliente e repassa a sua parte por Pix. Cada venda é liberada {holdDays.pix} dias depois se foi paga por Pix, ou {holdDays.card} dias se foi no cartão, por causa de estornos e contestações.
         </p>
       </div>
 
       {balance && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
-            ["Disponível para repasse", balance.availableCents, true],
+            ["Disponível para saque", balance.availableCents, true],
             ["Em retenção", balance.onHoldCents, false],
             ["Já recebido", balance.paidOutCents, false],
             [`Total vendido (${balance.salesCount} ${balance.salesCount === 1 ? "venda" : "vendas"})`, balance.totalSalesCents, false],
@@ -137,8 +168,32 @@ export default function PayoutSettings({ inputCls }: { inputCls: string }) {
           ))}
         </div>
       )}
-      {balance?.nextReleaseAt && (
-        <p className="-mt-6 text-xs text-foreground/60">Próxima liberação de saldo em {date(balance.nextReleaseAt)}.</p>
+      <div className="-mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-5 ring-1 ring-surface-border">
+        <div className="min-w-0 flex-1 basis-64">
+          <h3 className="font-semibold">{openRequest ? "Saque em andamento" : "Sacar"}</h3>
+          <p className="mt-1 text-sm text-foreground/65">{payoutHint}</p>
+          {lastRequest?.status === "rejected" && <p className="mt-2 text-sm text-red-300">Seu último pedido foi recusado. Motivo: {lastRequest.reviewNote}</p>}
+          {requestError && <p role="alert" className="mt-2 text-sm text-red-300">{requestError}</p>}
+        </div>
+        {!openRequest && (
+          <button type="button" onClick={() => void requestPayout()} disabled={requesting || available <= 0 || account?.status !== "verified"} className="h-10 rounded-lg bg-accent px-4 text-sm font-medium text-white disabled:opacity-50">
+            {requesting ? "Enviando..." : available > 0 ? `Solicitar saque de ${brl(available)}` : "Solicitar saque"}
+          </button>
+        )}
+      </div>
+
+      {balance && balance.releases.length > 0 && (
+        <div>
+          <h3 className="mb-3 font-semibold">Próximas liberações</h3>
+          <ul className="divide-y divide-surface-border rounded-xl ring-1 ring-surface-border">
+            {balance.releases.map((release, index) => (
+              <li key={`${release.releaseAt}-${index}`} className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
+                <span className="min-w-0 truncate">{release.name ?? "Modelo removido"}<span className="text-foreground/60"> · libera em {date(release.releaseAt)}</span></span>
+                <span className="font-medium tabular-nums">{brl(release.cents)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       <div className="rounded-2xl p-5 ring-1 ring-surface-border">
