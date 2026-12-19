@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { CANCELLED_STATUS } from "@/lib/project-stage";
 import type { PaymentOrder } from "./payment-orders";
 import { MARKETPLACE_CART_SERVICE_ID } from "./services";
+import { isTestProviderOrder } from "./status";
 import { getSupabaseAdminClient } from "./supabase-admin";
 
 const UUID_PATTERN =
@@ -25,8 +26,11 @@ export type MarketplaceCart = {
 };
 
 export class MarketplaceCartError extends Error {
-  constructor(message: string, readonly status: number) {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
     super(message);
+    this.status = status;
     this.name = "MarketplaceCartError";
   }
 }
@@ -160,8 +164,8 @@ async function loadPaymentOrderItems(paymentOrderId: string): Promise<Marketplac
 }
 
 function platformFeeRate(): number {
-  const raw = Number(process.env.MARKETPLACE_PLATFORM_FEE_PERCENT ?? "8");
-  return Number.isFinite(raw) && raw >= 0 && raw <= 100 ? raw / 100 : 0.08;
+  const raw = Number(process.env.MARKETPLACE_PLATFORM_FEE_PERCENT ?? "12");
+  return Number.isFinite(raw) && raw >= 0 && raw <= 100 ? raw / 100 : 0.12;
 }
 
 function deterministicUuid(namespaceHex: string, key: string, version: 5 | 8): string {
@@ -181,6 +185,8 @@ function deterministicUuid(namespaceHex: string, key: string, version: 5 | 8): s
  */
 export async function fulfillMarketplaceCartOrder(order: PaymentOrder): Promise<void> {
   if (order.serviceId !== MARKETPLACE_CART_SERVICE_ID || order.status !== "approved") return;
+  // Pedido de teste do Mercado Pago não movimenta dinheiro: nunca libera site nem gera saldo.
+  if (isTestProviderOrder(order.providerOrderId)) return;
 
   const supabase = getSupabaseAdminClient();
   const { data: state, error: stateError } = await supabase

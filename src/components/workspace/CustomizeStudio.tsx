@@ -652,7 +652,7 @@ function MarkerItem({ m, n, active, canEdit, canResolve, onFocus, onChange, onDe
           {canEdit && m.attachments.length < 6 && (
             <label className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] text-foreground/55 transition-colors hover:bg-foreground/[0.05] hover:text-foreground ${m.id.startsWith("temp-") ? "pointer-events-none opacity-40" : ""}`}>
               {uploading ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Paperclip className="h-3.5 w-3.5" />} Anexar logo, foto ou referência
-              <input type="file" multiple accept="image/png,image/jpeg,image/webp,image/svg+xml,application/pdf" className="sr-only" onChange={e => { void upload(e.target.files); e.target.value = ""; }} />
+              <input type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" className="sr-only" onChange={e => { void upload(e.target.files); e.target.value = ""; }} />
             </label>
           )}
         </div>

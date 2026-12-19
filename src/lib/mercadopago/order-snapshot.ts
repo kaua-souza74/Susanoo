@@ -4,6 +4,8 @@ import { normalizeMercadoPagoStatus } from "./status";
 export type MercadoPagoOrderSnapshot = {
   providerOrderId: string;
   externalReference: string;
+  amountInCents: number | null;
+  currency: string | null;
   providerStatus: string | null;
   providerStatusDetail: string | null;
   status: PaymentStatus;
@@ -36,6 +38,8 @@ export function extractMercadoPagoOrderSnapshot(
   return {
     providerOrderId,
     externalReference,
+    amountInCents: readAmountInCents(value.total_amount),
+    currency: readString(value.currency),
     providerStatus,
     providerStatusDetail,
     status: normalizeMercadoPagoStatus(providerStatus, providerStatusDetail),
@@ -91,6 +95,15 @@ function readFirstPayment(transactions: unknown): Record<string, unknown> | null
 
   const payment = transactions.payments[0];
   return isRecord(payment) ? payment : null;
+}
+
+/** Valor do Mercado Pago ("199.00") em centavos, sem passar por ponto flutuante. */
+export function readAmountInCents(value: unknown): number | null {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const match = /^(0|[1-9]\d*)(?:\.(\d{1,2}))?$/.exec(String(value).trim());
+  if (!match) return null;
+  const cents = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  return Number.isSafeInteger(cents) ? cents : null;
 }
 
 function readString(value: unknown): string | null {

@@ -123,6 +123,17 @@ export async function findPaymentOrderByProviderOrderId(
   return data ? mapPaymentOrder(data) : null;
 }
 
+export async function findPaymentOrderById(id: string): Promise<PaymentOrder | null> {
+  const { data, error } = await getSupabaseAdminClient()
+    .from("payment_orders")
+    .select(paymentOrderColumns)
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw new PaymentOrderPersistenceError();
+  return data ? mapPaymentOrder(data) : null;
+}
+
 export async function findPaymentOrderForUser(
   providerOrderId: string,
   userId: string,
@@ -224,6 +235,23 @@ async function applyProviderSnapshot(
       snapshot.externalReference !== current.externalReference ||
       (current.providerOrderId && current.providerOrderId !== snapshot.providerOrderId)
     ) {
+      throw new PaymentOrderMismatchError();
+    }
+
+    // Só vira "pago" se o valor e a moeda confirmados pelo Mercado Pago forem os do pedido.
+    if (
+      snapshot.status === "approved" &&
+      (snapshot.amountInCents !== current.amountInCents ||
+        (snapshot.currency !== null && snapshot.currency !== current.currency))
+    ) {
+      console.error(JSON.stringify({
+        route: "payment-orders",
+        stage: "approved_amount_mismatch",
+        order_id: current.id,
+        expected_cents: current.amountInCents,
+        received_cents: snapshot.amountInCents,
+        received_currency: snapshot.currency,
+      }));
       throw new PaymentOrderMismatchError();
     }
 

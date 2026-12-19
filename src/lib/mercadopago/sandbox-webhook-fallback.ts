@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   extractMercadoPagoOrderSnapshot,
+  readAmountInCents,
   type MercadoPagoOrderSnapshot,
 } from "./order-snapshot";
 import type { PaymentOrder } from "./payment-orders";
@@ -88,17 +89,6 @@ export function verifySandboxProviderOrder(input: {
     environmentMatch,
     valid,
   };
-}
-
-function readAmountInCents(value: unknown): number | null {
-  if (typeof value !== "string") return null;
-  const match = /^(0|[1-9]\d*)\.(\d{2})$/.exec(value);
-  if (!match) return null;
-
-  const whole = Number(match[1]);
-  const cents = Number(match[2]);
-  const result = whole * 100 + cents;
-  return Number.isSafeInteger(result) ? result : null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

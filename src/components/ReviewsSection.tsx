@@ -34,6 +34,7 @@ export function ReviewsSection({ projectId, developerId, templateId, onSummaryCh
     const [rating, setRating] = useState(0);
     const [hoverRating, setHoverRating] = useState<number | null>(null);
     const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+    const [canReview, setCanReview] = useState<boolean | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -61,9 +62,12 @@ export function ReviewsSection({ projectId, developerId, templateId, onSummaryCh
     useEffect(() => {
         queueMicrotask(() => { void loadReviews(); });
         supabase.auth.getSession().then(({ data: { session } }) => {
-            if (session) setCurrentUser(session.user);
+            if (!session) return;
+            setCurrentUser(session.user);
+            void supabase.rpc("can_review", { p_project: projectId ?? null, p_developer: developerId ?? null, p_template: templateId ?? null })
+                .then(({ data, error }) => setCanReview(!error && data === true));
         });
-    }, [loadReviews]);
+    }, [loadReviews, projectId, developerId, templateId]);
 
     const average = reviews.length > 0 ? reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length : null;
 
@@ -153,6 +157,8 @@ export function ReviewsSection({ projectId, developerId, templateId, onSummaryCh
                 <p className="rounded-xl border border-dashed border-surface-border p-5 text-center text-[13px] text-foreground/60">Entre na sua conta para avaliar.</p>
             ) : isOwnProfile ? null : alreadyReviewed ? (
                 <p className="text-[13px] text-foreground/60">Você já avaliou. Para mudar, exclua sua avaliação abaixo e envie outra.</p>
+            ) : canReview === null ? null : !canReview ? (
+                <p className="rounded-xl border border-dashed border-surface-border p-5 text-center text-[13px] text-foreground/60">{developerId ? "Só quem já comprou ou fez um projeto com este desenvolvedor pode avaliar." : "Só quem comprou este site pode avaliar."}</p>
             ) : (
                 <form onSubmit={handleSubmit} className="rounded-xl border border-surface-border p-5">
                     <p className="text-sm font-medium">Deixe sua avaliação</p>
@@ -201,7 +207,7 @@ export function ReviewsSection({ projectId, developerId, templateId, onSummaryCh
                         {Array.from({ length: 2 }, (_, i) => <div key={i}><Skeleton className="h-4 w-40" /><Skeleton className="mt-2 h-3 w-4/5" /></div>)}
                     </div>
                 ) : reviews.length === 0 ? (
-                    <p className="text-[13px] text-foreground/55">Nenhuma avaliação ainda.{currentUser && !isOwnProfile ? " Seja a primeira pessoa a avaliar." : ""}</p>
+                    <p className="text-[13px] text-foreground/55">Nenhuma avaliação ainda.{canReview && !isOwnProfile ? " Seja a primeira pessoa a avaliar." : ""}</p>
                 ) : (
                     <ul className="divide-y divide-surface-border border-y border-surface-border">
                         <AnimatePresence initial={false}>

@@ -42,6 +42,9 @@ registerHooks({
     if (specifier === "@/lib/mercadopago/auth") {
       return { shortCircuit: true, url: "mock:brick-auth" };
     }
+    if (specifier === "@/lib/mercadopago/checkout-guard") {
+      return { shortCircuit: true, url: "mock:checkout-guard" };
+    }
     if (specifier === "@/lib/mercadopago/payment-orders") {
       return { shortCircuit: true, url: "mock:brick-payment-orders" };
     }
@@ -61,6 +64,11 @@ registerHooks({
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
+    if (url === "mock:checkout-guard") {
+      return { format: "module", shortCircuit: true, source: `
+        export async function prepareProviderCharge() { globalThis.__brickRouteMocks.guardCalls = (globalThis.__brickRouteMocks.guardCalls ?? 0) + 1; if (globalThis.__brickRouteMocks.guardError) throw globalThis.__brickRouteMocks.guardError; }
+        export async function releaseRefusedCharge() {}` };
+    }
     if (url === "mock:server-only") {
       return { format: "module", shortCircuit: true, source: "export {};" };
     }
