@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { LegalDocument, LegalSection } from "@/components/legal/LegalDocument";
+import { LegalDocument, LegalOperator, LegalPending, LegalSection } from "@/components/legal/LegalDocument";
 
 export const metadata: Metadata = {
   title: "Política de Privacidade | Susanoo",
@@ -8,9 +8,9 @@ export const metadata: Metadata = {
 
 export default function PrivacyPolicyPage() {
   return (
-    <LegalDocument title="Política de Privacidade" summary="Esta minuta explica quais dados a Susanoo precisa tratar para oferecer contas, projetos, conversas e compras no marketplace. Versão de trabalho: 9 de dezembro de 2026.">
+    <LegalDocument title="Política de Privacidade" summary="Esta minuta explica quais dados a Susanoo precisa tratar para oferecer contas, projetos, conversas e compras no marketplace." updated="19 de dezembro de 2026" path="/privacidade">
       <LegalSection title="1. Quem é responsável pelos dados">
-        <p>Controlador dos dados: <strong>[PREENCHER: nome civil ou razão social e CPF/CNPJ]</strong>, responsável pela plataforma Susanoo. Endereço: <strong>[PREENCHER]</strong>. Contato de privacidade: <strong>[PREENCHER e-mail oficial]</strong>. Esses dados precisam ser preenchidos e conferidos antes da publicação definitiva.</p>
+        <p>Controlador dos dados: <LegalOperator />, responsável pela plataforma Susanoo. Endereço: <LegalPending />. Contato de privacidade: <LegalPending />. Esses dados precisam ser preenchidos e conferidos antes da publicação definitiva.</p>
       </LegalSection>
       <LegalSection title="2. Dados tratados e de onde vêm">
         <p>Podemos tratar dados de cadastro e autenticação, como nome, e-mail, identificadores de conta e provedor de login; informações do perfil e da função escolhida; dados fornecidos em solicitações de serviço; conteúdo de projetos, tarefas e mensagens; arquivos e imagens enviados; informações de anúncios e produtos publicados no marketplace; e dados de pedidos, compras, pagamentos e suporte.</p>
@@ -32,7 +32,7 @@ export default function PrivacyPolicyPage() {
       </LegalSection>
       <LegalSection title="7. Direitos das pessoas">
         <p>Nos termos da LGPD, a pessoa pode solicitar confirmação e acesso aos dados, correção, informação sobre compartilhamento, portabilidade quando aplicável, anonimização, bloqueio ou eliminação nos casos previstos e revisão de decisões automatizadas quando cabível. Também pode revogar consentimento quando o tratamento depender dele, sem afetar tratamentos anteriores válidos.</p>
-        <p>Para exercer direitos ou fazer uma pergunta sobre privacidade, use <strong>[PREENCHER e-mail oficial de privacidade]</strong>. A equipe poderá pedir informações suficientes para confirmar a identidade e responder com segurança.</p>
+        <p>Para exercer direitos ou fazer uma pergunta sobre privacidade, use <LegalPending />. A equipe poderá pedir informações suficientes para confirmar a identidade e responder com segurança.</p>
       </LegalSection>
       <LegalSection title="8. Crianças e adolescentes">
         <p>A idade mínima, as regras de participação de crianças e adolescentes e a necessidade de autorização de responsável ainda precisam ser definidas pelo operador e revisadas juridicamente antes da versão final desta política.</p>

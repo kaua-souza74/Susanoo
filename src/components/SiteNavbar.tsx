@@ -15,7 +15,7 @@ const NAV_LINKS = [
   ["Dúvidas", "/faq"],
 ] as const;
 
-const PUBLIC_PATHS = ["/", "/tutorial", "/faq", "/sou-desenvolvedor"];
+const PUBLIC_PATHS = ["/", "/tutorial", "/faq", "/sou-desenvolvedor", "/termos", "/privacidade", "/acordo-desenvolvedor"];
 
 /** `always` mostra a barra fora das páginas públicas (vitrine aberta para visitantes). */
 export function SiteNavbar({ always = false }: { always?: boolean }) {
