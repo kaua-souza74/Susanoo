@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useMotionValueEvent, useScroll } from "framer-motion";
+import { motion, useMotionValueEvent, useScroll } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { trackRouteChange } from "@/components/BackButton";
 import { Wordmark } from "@/components/wordmark";
@@ -23,7 +23,7 @@ export function SiteNavbar({ always = false }: { always?: boolean }) {
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
   const anchor = useRef(0);
-  const { scrollY } = useScroll();
+  const { scrollY, scrollYProgress } = useScroll();
 
   useEffect(() => trackRouteChange(pathname), [pathname]);
 
@@ -45,6 +45,9 @@ export function SiteNavbar({ always = false }: { always?: boolean }) {
   if (!always && !PUBLIC_PATHS.includes(pathname)) return null;
 
   return (
+    <>
+    {/* Na vitrine quem rola é um painel interno, então a barra da página não se aplica. */}
+    {always ? null : <motion.div aria-hidden="true" style={{ scaleX: scrollYProgress }} className="pointer-events-none fixed inset-x-0 top-0 z-[101] h-[3px] origin-left bg-accent" />}
     <nav
       aria-label="Navegação principal"
       className={`fixed inset-x-0 top-3 z-[100] mx-auto w-[calc(100%-1.5rem)] max-w-4xl transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] has-focus-visible:translate-y-0 ${hidden && !open ? "-translate-y-20" : "translate-y-0"}`}
@@ -87,5 +90,6 @@ export function SiteNavbar({ always = false }: { always?: boolean }) {
         </div>
       ) : null}
     </nav>
+    </>
   );
 }

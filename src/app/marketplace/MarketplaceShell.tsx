@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import DashboardLayout from "@/app/dashboard/layout";
-import { BackButton } from "@/components/BackButton";
 import { SiteNavbar } from "@/components/SiteNavbar";
 import { MarketplacePageSkeleton } from "@/components/marketplace/MarketplaceLoadingSkeleton";
 import { supabase } from "@/lib/supabase";
@@ -26,18 +25,11 @@ export function MarketplaceShell({ children }: { children: ReactNode }) {
     return <div className="flex h-svh flex-col bg-background"><MarketplacePageSkeleton /></div>;
   }
 
-  const content = (
-    <>
-      <div className="shrink-0 px-4 pb-2 pt-3 md:px-6"><BackButton /></div>
-      {children}
-    </>
-  );
-
-  if (access === "member") return <DashboardLayout>{content}</DashboardLayout>;
+  if (access === "member") return <DashboardLayout>{children}</DashboardLayout>;
   return (
     <>
       <SiteNavbar always />
-      <main className="flex h-svh flex-col bg-background pt-16 text-foreground">{content}</main>
+      <main className="flex h-svh flex-col bg-background pt-16 text-foreground">{children}</main>
     </>
   );
 }

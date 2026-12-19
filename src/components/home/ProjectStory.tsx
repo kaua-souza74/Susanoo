@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { motion, useMotionValueEvent, useScroll, useTransform } from "framer-motion";
-import { Check } from "lucide-react";
+import { motion, useMotionValueEvent, useScroll, useTransform, type MotionValue } from "framer-motion";
+import { ArrowDown, Check } from "lucide-react";
 import { useMotionPreferences } from "@/components/motion-preferences";
 import { BrowserFrame, SEGMENTS, SitePreview, siteAddress, type SiteProps } from "./SitePreview";
 
@@ -65,6 +65,15 @@ function Plan({ name, segment }: SiteProps) {
         {approved ? <><Check className="h-5 w-5" aria-hidden="true" /> Aprovado por você</> : "Aprovar plano"}
       </button>
     </div>
+  );
+}
+
+function StepBar({ progress, index }: { progress: MotionValue<number>; index: number }) {
+  const scaleX = useTransform(progress, [index / STEPS.length, (index + 1) / STEPS.length], [0, 1]);
+  return (
+    <span className="h-1 flex-1 overflow-hidden rounded-full bg-foreground/20">
+      <motion.span style={{ scaleX }} className="block h-full origin-left rounded-full bg-foreground" />
+    </span>
   );
 }
 
@@ -151,6 +160,15 @@ export function ProjectStory(props: SiteProps) {
                   {stage(step, true)}
                 </motion.div>
               </div>
+            </div>
+            <div className="pointer-events-none absolute inset-x-0 bottom-5 mx-auto w-full max-w-xs px-5 md:bottom-8" aria-hidden="true">
+              <div className="flex gap-1.5">
+                {STEPS.map(([title], index) => <StepBar key={title} progress={scrollYProgress} index={index} />)}
+              </div>
+              <p className="mt-3 flex items-center justify-between text-sm font-medium text-foreground/75">
+                <span className="tabular-nums">Etapa {step + 1} de {STEPS.length}</span>
+                <span className="flex items-center gap-1.5">Continue rolando <ArrowDown className="h-4 w-4 animate-bounce" /></span>
+              </p>
             </div>
           </div>
         </div>
