@@ -1,0 +1,48 @@
+# Caminho no repositório: .github/workflows/supabase-keepalive.yml
+# Faz leituras simples no projeto SUSANOO do Supabase uma vez por dia,
+# para o plano grátis não pausar o projeto por falta de uso.
+# Só lê o catálogo público de templates aprovados (permitido ao papel anon pela RLS).
+# Não grava nada no banco.
+#
+# Secrets necessários (Settings > Secrets and variables > Actions):
+#   SUPABASE_URL              ex.: https://<ref>.supabase.co
+#   SUPABASE_PUBLISHABLE_KEY  a mesma chave publishable usada no front
+
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: "0 12 * * *" # todo dia às 12:00 UTC (09:00 em Brasília)
+  workflow_dispatch: # permite rodar na mão pela aba Actions
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Leituras no catálogo público
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "Faltam os secrets SUPABASE_URL e/ou SUPABASE_PUBLISHABLE_KEY." >&2
+            exit 1
+          fi
+          # A doc do Supabase fala em "alguns requests por dia"; fazemos 3 leituras.
+          for i in 1 2 3; do
+            status=$(curl -sS -o /dev/null -w "%{http_code}" \
+              "$SUPABASE_URL/rest/v1/marketplace_templates?select=id&limit=1" \
+              -H "apikey: $SUPABASE_PUBLISHABLE_KEY")
+            # Chaves sb_publishable_ vão só no header apikey (não são JWT).
+            echo "Leitura $i: HTTP $status"
+            if [ "$status" != "200" ]; then
+              echo "A leitura falhou. Confira se o projeto está ativo e se os secrets estão certos." >&2
+              exit 1
+            fi
+            sleep 20
+          done
