@@ -1,5 +1,6 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
 import { MercadoPagoConfig, Order, PaymentMethod } from "mercadopago";
 
 let orderClient: Order | undefined;
@@ -27,6 +28,31 @@ export function getMercadoPagoOrderClient(): Order {
   }
 
   return orderClient;
+}
+
+/**
+ * Cancela uma ordem ainda não paga. O SDK guarda as opções da última chamada no cliente
+ * compartilhado: sem uma chave própria, o cancelamento reusa a da criação e é recusado.
+ */
+export async function cancelMercadoPagoOrder(id: string): Promise<boolean> {
+  try {
+    await getMercadoPagoOrderClient().cancel({
+      id,
+      requestOptions: { idempotencyKey: randomUUID(), meliSessionId: undefined },
+    });
+    return true;
+  } catch (error: unknown) {
+    // Pode ter acabado de ser paga ou vencida: quem chama consulta a ordem em seguida.
+    const details = isRecord(error) ? error : {};
+    console.error(JSON.stringify({
+      stage: "mercadopago_cancel_error",
+      order_id: id,
+      http_status: details.status ?? details.statusCode ?? null,
+      error_name: error instanceof Error ? error.name : null,
+      message: readSafeText(details.message),
+    }));
+    return false;
+  }
 }
 
 export async function isMercadoPagoCardPaymentMethodAvailable(

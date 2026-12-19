@@ -13,6 +13,7 @@ import {
 } from "@/lib/mercadopago/payment-orders";
 import {
   MercadoPagoConfigurationError,
+  cancelMercadoPagoOrder,
   getMercadoPagoOrderClient,
 } from "@/lib/mercadopago/server";
 import { isProviderOrderId } from "@/lib/mercadopago/webhook";
@@ -117,7 +118,7 @@ export async function DELETE(
     const client = getMercadoPagoOrderClient();
     if (paymentOrder.status === "pending") {
       // Se o pagamento caiu bem nessa hora, o cancelamento falha e a consulta abaixo traz "aprovado".
-      await client.cancel({ id }).catch(() => undefined);
+      await cancelMercadoPagoOrder(id);
     }
     const snapshot = extractMercadoPagoOrderSnapshot(await client.get({ id }));
     if (!snapshot || snapshot.providerOrderId !== id) {

@@ -7,7 +7,7 @@ import {
   syncPaymentOrderFromProvider,
   type PaymentOrder,
 } from "./payment-orders";
-import { getMercadoPagoOrderClient } from "./server";
+import { cancelMercadoPagoOrder, getMercadoPagoOrderClient } from "./server";
 import { MARKETPLACE_CART_SERVICE_ID } from "./services";
 import { getSupabaseAdminClient } from "./supabase-admin";
 
@@ -30,7 +30,7 @@ export async function prepareProviderCharge(order: PaymentOrder): Promise<void> 
 
   for (const blockerId of await claim(order.id)) await closeBlockingOrder(blockerId);
   if ((await claim(order.id)).length) {
-    throw new MarketplaceCartError("Já existe um pagamento em andamento para este site. Aguarde um instante.", 409);
+    throw new MarketplaceCartError("Já existe um pagamento sendo criado para este site. Aguarde 2 minutos e tente de novo.", 409);
   }
 }
 
@@ -61,12 +61,20 @@ async function closeBlockingOrder(orderId: string): Promise<void> {
     const id = blocker.providerOrderId;
     const client = getMercadoPagoOrderClient();
     // Se acabou de ser pago, o cancelamento falha e a consulta traz "aprovado".
-    await client.cancel({ id }).catch(() => undefined);
+    await cancelMercadoPagoOrder(id);
     const snapshot = extractMercadoPagoOrderSnapshot(await client.get({ id }));
     if (!snapshot) throw new MarketplaceCartError(UNAVAILABLE, 503);
     blocker = await syncPaymentOrderFromProvider(blocker, snapshot);
   }
   if (blocker.status === "approved") {
     throw new MarketplaceCartError("Você já pagou por um dos sites do carrinho. Veja em Minhas Compras.", 409);
+  }
+  if (blocker.status === "pending" && blocker.providerOrderId) {
+    throw new MarketplaceCartError(
+      blocker.paymentMethod === "pix"
+        ? "Você já gerou um Pix para este site e não conseguimos cancelá-lo agora. Tente de novo em instantes. Se continuar, aguarde: ele vence sozinho até 30 minutos depois de gerado."
+        : "Seu pagamento anterior com cartão para este site ainda está em análise. Aguarde o resultado antes de pagar de novo.",
+      409,
+    );
   }
 }
