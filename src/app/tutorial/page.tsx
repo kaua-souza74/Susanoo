@@ -1,41 +1,39 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { ArrowDown, ArrowRight, ClipboardPenLine, MessageSquareText, MonitorSmartphone, Rocket, SearchCheck } from "lucide-react";
-
-const journey = [
-  ["Conversa", "Primeiro, entendemos o que você precisa", "Falamos sobre seu objetivo, seu público, suas referências e o que espera mudar com o projeto.", ClipboardPenLine],
-  ["Plano", "Você aprova o plano antes de começarmos", "A Susanoo apresenta o que será feito, o investimento e o prazo. O trabalho começa depois que tudo estiver alinhado.", SearchCheck],
-  ["Desenvolvimento", "Você acompanha o projeto de perto", "Veja o andamento, converse com a equipe e envie seus comentários pelo painel da plataforma.", MessageSquareText],
-  ["Publicação", "Seu site vai ao ar depois da revisão", "Você recebe uma versão para revisar. Depois da sua aprovação, o profissional publica o site.", MonitorSmartphone],
-] as const;
+import { ArrowRight } from "lucide-react";
+import { BackButton } from "@/components/BackButton";
+import { ProjectStory } from "@/components/home/ProjectStory";
+import { PublicFooter } from "@/components/home/PublicFooter";
+import { SEGMENTS, type Segment } from "@/components/home/SitePreview";
 
 export default function TutorialPage() {
-  return <main className="min-h-screen bg-background text-foreground">
-    <section className="border-b border-surface-border px-5 pb-20 pt-32 md:px-10 md:pb-28 md:pt-44">
-      <div className="mx-auto max-w-7xl">
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-12 flex items-center gap-4"><span className="h-px w-12 bg-accent" /><span className="text-xs font-black uppercase tracking-[0.3em] text-accent">Como funciona</span></motion.div>
-        <div className="grid gap-10 lg:grid-cols-12 lg:items-end">
-          <motion.h1 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="text-5xl font-black uppercase italic leading-[0.88] tracking-tighter md:text-7xl lg:col-span-8 lg:text-8xl">Você sabe o que acontece <span className="text-accent">em cada etapa.</span></motion.h1>
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="lg:col-span-4 lg:pb-2"><p className="text-base font-bold leading-relaxed text-foreground/55">Você conta o que precisa e participa das decisões. A Susanoo organiza o trabalho e explica o próximo passo, da primeira conversa à publicação.</p><div className="mt-7 flex items-center gap-3 text-xs font-black uppercase tracking-[0.2em] text-foreground/45">Veja como funciona <ArrowDown className="h-4 w-4 text-accent" /></div></motion.div>
+  const [segment, setSegment] = useState<Segment>("barbearia");
+  return (
+    <main className="relative min-h-screen bg-background text-foreground selection:bg-accent selection:text-white">
+      <section className="mx-auto max-w-7xl px-5 pb-16 pt-24 md:px-8 md:pt-28">
+        <BackButton />
+        <h1 className="mt-10 max-w-5xl font-display text-5xl font-bold leading-[0.96] tracking-[-0.04em] text-balance md:text-8xl">Da primeira conversa ao site no ar.</h1>
+        <div className="mt-10 flex flex-col justify-between gap-8 md:flex-row md:items-end">
+          <p className="max-w-md text-lg leading-relaxed text-foreground/70">Você participa das decisões e acompanha tudo. Escolha um tipo de negócio e role a página para ver um exemplo.</p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Tipo de negócio do exemplo">
+            {(Object.keys(SEGMENTS) as Segment[]).map((key) => (
+              <button key={key} type="button" aria-pressed={segment === key} onClick={() => setSegment(key)} className="h-11 cursor-pointer rounded-full border border-surface-border px-4 text-sm font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:bg-foreground aria-pressed:text-background">
+                {SEGMENTS[key].label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
-    </section>
-
-    <section className="relative mx-auto max-w-7xl px-5 py-20 md:px-10 md:py-32">
-      <div className="pointer-events-none absolute left-[19%] top-20 hidden h-[calc(100%-10rem)] w-px bg-surface-border md:block" />
-      <div className="space-y-10 md:space-y-0">
-        {journey.map(([eyebrow, title, description, Icon], index) => <motion.article key={eyebrow} initial={{ opacity: 0, y: 22 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.35 }} transition={{ duration: 0.45 }} className="relative grid gap-6 md:grid-cols-[20%_1fr_34%] md:gap-10 md:py-12">
-          <div className="md:pt-2"><span className="mb-3 block text-5xl font-black italic tracking-tighter text-accent/20">0{index + 1}</span><span className="text-xs font-black uppercase tracking-[0.2em] text-accent">{eyebrow}</span></div>
-          <div className="relative flex items-start gap-5 md:pt-2"><span className="relative z-10 hidden h-4 w-4 shrink-0 rounded-full border-4 border-background bg-accent shadow-[0_0_0_1px_var(--accent)] md:block" /><div><h2 className="text-3xl font-black uppercase italic leading-none tracking-tighter md:text-5xl">{title}</h2><p className="mt-5 max-w-xl text-sm font-medium leading-relaxed text-foreground/55 md:text-base">{description}</p></div></div>
-          <div className="flex items-end md:justify-end"><div className="flex h-16 w-16 items-center justify-center rounded-full border border-surface-border bg-surface text-accent shadow-sm"><Icon className="h-7 w-7" /></div></div>
-        </motion.article>)}
-      </div>
-    </section>
-
-    <section className="border-y border-surface-border bg-foreground px-5 py-16 text-background md:px-10 md:py-24"><div className="mx-auto grid max-w-7xl gap-10 md:grid-cols-[1fr_auto] md:items-center"><div><p className="text-xs font-black uppercase tracking-[0.25em] text-accent">Depois da publicação</p><h2 className="mt-5 max-w-3xl text-4xl font-black uppercase italic leading-none tracking-tighter md:text-6xl">Seu site no ar, com os próximos passos claros.</h2></div><Rocket className="h-16 w-16 text-accent md:h-24 md:w-24" /></div></section>
-
-    <section className="px-5 py-20 md:px-10 md:py-28"><div className="mx-auto flex max-w-7xl flex-col justify-between gap-8 border-l-2 border-accent pl-7 md:flex-row md:items-end md:pl-10"><div><p className="text-xs font-black uppercase tracking-[0.25em] text-accent">Seu próximo passo</p><h2 className="mt-4 text-3xl font-black uppercase italic tracking-tighter md:text-5xl">Vamos começar pelo que você precisa?</h2></div><Link href="/register?role=client" className="group inline-flex w-fit items-center gap-3 rounded-full bg-accent px-7 py-4 text-sm font-black text-white shadow-xl shadow-accent/25 transition-transform hover:scale-105">Criar conta e começar <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link></div></section>
-  </main>;
+      </section>
+      <ProjectStory name="" segment={segment} palette="azul" />
+      <section className="mx-auto max-w-7xl px-5 py-28 md:px-8 md:py-40">
+        <h2 className="max-w-4xl font-display text-4xl font-bold leading-[1] tracking-[-0.035em] text-balance md:text-7xl">Depois de publicar, são mais 7 dias de suporte.</h2>
+        <Link href="/register?role=client" className="group mt-10 inline-flex h-14 items-center gap-2 rounded-full bg-foreground px-8 text-lg font-semibold text-background transition-transform duration-150 active:scale-[0.97]">
+          Quero meu site <ArrowRight className="h-5 w-5 transition-transform duration-150 group-hover:translate-x-1" aria-hidden="true" />
+        </Link>
+      </section>
+      <PublicFooter />
+    </main>
+  );
 }

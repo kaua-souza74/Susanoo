@@ -1,74 +1,88 @@
 "use client";
-import { useEffect, useState } from "react";
+
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Logo } from "@/components/logo";
 import { usePathname } from "next/navigation";
+import { useMotionValueEvent, useScroll } from "framer-motion";
+import { Menu, X } from "lucide-react";
+import { trackRouteChange } from "@/components/BackButton";
+import { Wordmark } from "@/components/wordmark";
 
 const NAV_LINKS = [
   ["Como funciona", "/tutorial"],
-  ["Modelos de site", "/marketplace"],
+  ["Modelos", "/marketplace"],
   ["Para desenvolvedores", "/sou-desenvolvedor"],
-  ["FAQ", "/faq"],
+  ["Dúvidas", "/faq"],
 ] as const;
-import { Menu, X } from "lucide-react";
+
+const PUBLIC_PATHS = ["/", "/tutorial", "/faq", "/sou-desenvolvedor"];
 
 export function SiteNavbar() {
   const pathname = usePathname();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const anchor = useRef(0);
+  const { scrollY } = useScroll();
+
+  useEffect(() => trackRouteChange(pathname), [pathname]);
+
+  // Some ao descer e volta assim que a pessoa sobe.
+  useMotionValueEvent(scrollY, "change", (y) => {
+    if (y < 120) { anchor.current = y; setHidden(false); return; }
+    if (Math.abs(y - anchor.current) < 12) return;
+    setHidden(y > anchor.current);
+    anchor.current = y;
+  });
 
   useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileMenuOpen(false);
-    };
+    if (!open) return;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [mobileMenuOpen]);
+  }, [open]);
 
-  if (pathname !== "/" && pathname !== "/tutorial" && pathname !== "/faq") {
-    return null;
-  }
+  if (!PUBLIC_PATHS.includes(pathname)) return null;
 
   return (
-    <nav className="fixed top-0 z-[100] w-full p-3 md:p-6" aria-label="Navegação principal">
-      <div className="max-w-7xl mx-auto flex items-center justify-between bg-surface/40 backdrop-blur-2xl border border-surface-border p-2.5 px-4 md:p-3 md:px-6 rounded-2xl md:rounded-3xl shadow-2xl hover:border-accent/20 transition-all duration-500">
-        <Link href="/" className="flex items-center cursor-pointer">
-          <Logo size="sm" />
+    <nav
+      aria-label="Navegação principal"
+      className={`fixed inset-x-0 top-3 z-[100] mx-auto w-[calc(100%-1.5rem)] max-w-4xl transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] has-focus-visible:translate-y-0 ${hidden && !open ? "-translate-y-20" : "translate-y-0"}`}
+    >
+      <div className="flex h-12 items-center justify-between rounded-full border border-surface-border bg-background/85 pl-5 pr-1.5 backdrop-blur-xl">
+        <Link href="/" className="rounded-sm py-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
+          <Wordmark className="h-[9px]" />
         </Link>
-        <div className="hidden lg:flex items-center gap-7">
+        <div className="hidden items-center gap-6 md:flex">
           {NAV_LINKS.map(([label, href]) => (
-            <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} className="text-[13px] font-bold uppercase tracking-widest opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100">{label}</Link>
+            <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} className="text-[13px] font-medium text-foreground/65 transition-colors duration-150 hover:text-foreground aria-[current=page]:text-foreground">
+              {label}
+            </Link>
           ))}
         </div>
-        <div className="flex items-center gap-2 md:gap-4">
-          <Link href="/login" className="hidden text-[13px] font-black uppercase tracking-widest opacity-80 hover:opacity-100 md:inline">Entrar</Link>
-          <Link
-            href="/register?role=client"
-            className="inline-flex h-10 items-center rounded-2xl bg-accent px-4 text-[11px] font-black uppercase tracking-wider text-white shadow-xl shadow-accent/20 transition-all hover:scale-[1.03] active:scale-95 md:px-5"
-          >
+        <div className="flex items-center gap-1">
+          <Link href="/login" className="hidden px-3 text-[13px] font-medium text-foreground/65 transition-colors duration-150 hover:text-foreground sm:block">Entrar</Link>
+          <Link href="/register?role=client" className="inline-flex h-9 items-center rounded-full bg-foreground px-4 text-[13px] font-semibold text-background transition-transform duration-150 active:scale-[0.97]">
             Quero meu site
           </Link>
           <button
             type="button"
-            onClick={() => setMobileMenuOpen((current) => !current)}
-            aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
-            aria-expanded={mobileMenuOpen}
+            onClick={() => setOpen((value) => !value)}
+            aria-label={open ? "Fechar menu" : "Abrir menu"}
+            aria-expanded={open}
             aria-controls="site-mobile-menu"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-foreground/5 text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:hidden"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-foreground focus-visible:outline-2 focus-visible:outline-accent md:hidden"
           >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </div>
-
-      {mobileMenuOpen ? (
-        <div id="site-mobile-menu" className="mx-auto mt-2 flex max-w-7xl flex-col gap-1 rounded-2xl border border-surface-border bg-surface/95 p-2 shadow-2xl backdrop-blur-2xl lg:hidden">
-          {NAV_LINKS.map(([label, href]) => (
-            <Link key={href} href={href} onClick={() => setMobileMenuOpen(false)} aria-current={pathname === href ? "page" : undefined} className={`rounded-xl px-4 py-3 text-sm font-black transition-colors ${pathname === href ? "bg-accent/10 text-accent" : "text-foreground/60 hover:bg-foreground/5 hover:text-foreground"}`}>
+      {open ? (
+        <div id="site-mobile-menu" className="mt-2 flex flex-col rounded-3xl border border-surface-border bg-background p-2 md:hidden">
+          {[...NAV_LINKS, ["Entrar", "/login"] as const].map(([label, href]) => (
+            <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={pathname === href ? "page" : undefined} className="rounded-2xl px-4 py-3 text-base font-medium text-foreground/75 active:bg-foreground/5 aria-[current=page]:text-foreground">
               {label}
             </Link>
           ))}
-          <Link href="/login" onClick={() => setMobileMenuOpen(false)} className="mt-1 rounded-xl bg-foreground px-3 py-3 text-center text-xs font-black text-background">Entrar</Link>
         </div>
       ) : null}
     </nav>

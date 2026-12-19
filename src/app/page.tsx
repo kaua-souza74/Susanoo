@@ -1,21 +1,15 @@
 "use client";
-import { useState, useRef } from "react";
-import {
-  ArrowRight,
-  CreditCard,
-  Eye,
-  LifeBuoy,
-  MessagesSquare,
-  LayoutTemplate,
-  PencilRuler,
-  ChevronDown,
-  ChevronUp,
-  Code2,
-} from "lucide-react";
-import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
-import { Logo } from "@/components/logo";
+
+import { useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import { motion, useMotionTemplate, useScroll, useTransform } from "framer-motion";
+import { ArrowDown, ArrowRight, Monitor, Smartphone } from "lucide-react";
+import { Accordion } from "@/components/home/Accordion";
+import { LitText } from "@/components/home/LitText";
+import { ProjectStory } from "@/components/home/ProjectStory";
+import { PublicFooter } from "@/components/home/PublicFooter";
+import { BrowserFrame, PALETTES, SEGMENTS, SitePreview, siteAddress, type Palette, type Segment, type SiteProps } from "@/components/home/SitePreview";
 
 // Three.js só é carregado no navegador, fora do HTML inicial da home.
 const ShaderAnimation = dynamic(
@@ -24,20 +18,7 @@ const ShaderAnimation = dynamic(
 );
 
 const CLIENT_SIGNUP = "/register?role=client";
-
-const GUARANTEES = [
-  { icon: CreditCard, text: "Pix ou cartão, com pagamento processado pelo Mercado Pago" },
-  { icon: Eye, text: "Revisão com você antes de publicar" },
-  { icon: LifeBuoy, text: "7 dias de suporte após a entrega" },
-  { icon: MessagesSquare, text: "Painel com etapas e chat com quem faz seu site" },
-] as const;
-
-const STEPS = [
-  ["Entendemos o que você precisa", "Objetivo, público e referências."],
-  ["Você aprova o plano", "O que será feito, o investimento e o prazo."],
-  ["Você acompanha de perto", "Andamento, chat e comentários pelo painel."],
-  ["Seu site vai ao ar", "Depois da sua revisão."],
-] as const;
+const heading = "font-display text-4xl font-bold leading-[1] tracking-[-0.035em] text-balance md:text-6xl";
 
 const FAQ = [
   {
@@ -66,219 +47,201 @@ const FAQ = [
   },
 ] as const;
 
-const primaryButton =
-  "group inline-flex items-center justify-center gap-2 rounded-2xl bg-accent px-8 py-4 text-base font-black text-white shadow-[0_20px_40px_-15px_rgba(168,85,247,0.5)] transition-all hover:scale-[1.03] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white md:text-lg";
-
-export default function Home() {
-  const targetRef = useRef(null);
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
-  const { scrollYProgress } = useScroll({ target: targetRef, offset: ["start start", "end start"] });
-  const opacity = useTransform(scrollYProgress, [0, 0.5], [1, 0]);
-  const y = useTransform(scrollYProgress, [0, 0.5], [0, 80]);
+function Hero({ name, setName }: { name: string; setName: (value: string) => void }) {
+  const ref = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
+  const inset = useTransform(scrollYProgress, [0, 0.7], [0, 5]);
+  const radius = useTransform(scrollYProgress, [0, 0.7], [0, 48]);
+  const clipPath = useMotionTemplate`inset(0% ${inset}% ${inset}% ${inset}% round ${radius}px)`;
+  const y = useTransform(scrollYProgress, [0, 1], [0, 160]);
+  const opacity = useTransform(scrollYProgress, [0.25, 0.75], [1, 0]);
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-colors selection:bg-accent selection:text-white">
-      {/* Hero */}
-      <section ref={targetRef} className="sticky top-0 z-0 flex h-screen w-full flex-col items-center justify-center overflow-hidden px-4 md:px-6">
-        <div className="absolute inset-0 z-0 opacity-40">
-          <ShaderAnimation />
-        </div>
-        {/* Escurece o centro para manter o texto legível sobre a animação. */}
-        <div className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.65)_0%,rgba(0,0,0,0.2)_60%,transparent_100%)]" aria-hidden="true" />
-
-        <motion.div style={{ opacity, y }} className="relative z-10 mx-auto w-full max-w-4xl text-center">
-          <p className="mb-5 inline-block rounded-full border border-accent/30 bg-accent/10 px-4 py-1.5 text-xs font-black uppercase tracking-[0.2em] text-violet-300">
-            Sites para pequenos negócios
+    <motion.section ref={ref} style={{ clipPath }} className="relative flex min-h-svh flex-col justify-end overflow-clip bg-black text-white">
+      <div className="absolute inset-0 opacity-70"><ShaderAnimation /></div>
+      {/* Escurece a base, onde fica o texto, e deixa a animação viva no topo. */}
+      <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black via-black/70 to-transparent" aria-hidden="true" />
+      <motion.div style={{ y, opacity }} className="relative mx-auto w-full max-w-7xl px-5 pb-10 pt-28 md:px-8 md:pb-16">
+        <h1 className="font-display text-[clamp(2rem,9.6vw,8.5rem)] font-bold leading-[0.94] tracking-[-0.04em]">
+          <span className="hero-line"><span>Seu negócio no ar.</span></span>
+          <span className="hero-line"><span style={{ "--d": "90ms" } as CSSProperties}>Você vendo tudo.</span></span>
+        </h1>
+        <div className="hero-fade mt-8 grid grid-cols-1 gap-8 md:mt-12 md:grid-cols-[1fr_1.1fr] md:items-end" style={{ "--d": "320ms" } as CSSProperties}>
+          <p className="max-w-md text-lg leading-relaxed text-white/80">
+            Escolha um modelo pronto ou peça um site sob medida. A Susanoo faz, e você acompanha cada etapa pelo painel.
           </p>
-          <h1 className="mb-6 text-4xl font-black leading-[1.02] tracking-tighter text-white sm:text-5xl md:text-7xl">
-            Seu negócio com um site profissional, e você acompanha cada etapa.
-          </h1>
-          <p className="mx-auto mb-9 max-w-2xl text-base font-semibold leading-relaxed text-white/80 md:text-xl">
-            Escolha um modelo pronto ou conte o que você precisa. A Susanoo cuida do site e você acompanha tudo pelo painel.
-          </p>
-          <div className="flex flex-col items-center gap-4">
-            <Link href={CLIENT_SIGNUP} className={primaryButton}>
-              Quero meu site <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
-            </Link>
-            <p className="text-sm font-medium text-white/70">Criar conta é grátis. Você só paga depois de aprovar o que vai ser feito.</p>
-            <Link href="/marketplace" className="text-sm font-black text-violet-300 underline-offset-4 hover:underline">
-              Ver modelos de site
-            </Link>
-          </div>
-        </motion.div>
-
-        <p className="absolute bottom-8 left-0 right-0 z-10 px-4 text-center text-sm font-medium text-white/70">
-          Você desenvolve sites?{" "}
-          <Link href="/sou-desenvolvedor" className="font-black text-white underline underline-offset-4 hover:text-violet-300">
-            Conheça a rede Susanoo
-          </Link>
-        </p>
-      </section>
-
-      {/* Faixa de garantias */}
-      <section className="relative z-10 border-t border-surface-border bg-background px-4 py-10 shadow-[0_-30px_60px_rgba(0,0,0,0.95)] md:px-6 md:py-14">
-        <ul className="mx-auto grid max-w-7xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {GUARANTEES.map(({ icon: Icon, text }) => (
-            <li key={text} className="flex items-center gap-3 rounded-2xl border border-surface-border bg-surface/40 p-5">
-              <Icon className="h-6 w-6 shrink-0 text-accent" aria-hidden="true" />
-              <span className="text-sm font-bold leading-snug text-foreground/85">{text}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* Dois jeitos de ter seu site */}
-      <section id="como-comecar" className="relative z-10 bg-background px-4 py-20 md:px-6 md:py-28">
-        <div className="mx-auto max-w-6xl">
-          <h2 className="mb-10 text-center text-3xl font-black tracking-tighter md:mb-14 md:text-5xl">Escolha como quer começar</h2>
-          <div className="grid gap-5 md:grid-cols-2">
-            {[
-              {
-                icon: LayoutTemplate,
-                title: "Modelo pronto",
-                text: "Um site já desenhado para o seu tipo de negócio. Você troca textos, fotos e cores e publica mais rápido.",
-                price: "A partir de R$ 200",
-                cta: "Ver modelos",
-                href: "/marketplace",
-              },
-              {
-                icon: PencilRuler,
-                title: "Site sob medida",
-                text: "Conte seu objetivo e receba um plano com prazo e investimento antes de começar. Prazo mínimo de 7 dias.",
-                price: "A partir de R$ 200",
-                cta: "Pedir orçamento",
-                href: CLIENT_SIGNUP,
-              },
-            ].map(({ icon: Icon, title, text, price, cta, href }) => (
-              <article key={title} className="flex flex-col rounded-[2rem] border border-surface-border bg-surface/30 p-7 md:p-10">
-                <Icon className="mb-6 h-10 w-10 text-accent" aria-hidden="true" />
-                <h3 className="mb-3 text-2xl font-black tracking-tight md:text-3xl">{title}</h3>
-                <p className="mb-6 text-base font-medium leading-relaxed text-foreground/70">{text}</p>
-                <p className="mb-8 text-lg font-black text-foreground">{price}</p>
-                <Link href={href} className="group mt-auto inline-flex w-fit items-center gap-2 rounded-xl border border-surface-border px-5 py-3 text-sm font-black transition-colors hover:border-accent hover:text-accent">
-                  {cta} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </Link>
-              </article>
-            ))}
-          </div>
-          <p className="mt-8 text-center text-sm font-medium text-foreground/65">
-            Não sabe qual escolher? Comece pelo pedido sob medida e a gente indica o melhor caminho.
-          </p>
-        </div>
-      </section>
-
-      {/* Como funciona */}
-      <section id="como-funciona" className="relative z-10 border-t border-surface-border bg-background px-4 py-20 md:px-6 md:py-28">
-        <div className="mx-auto max-w-6xl">
-          <h2 className="mb-10 text-center text-3xl font-black tracking-tighter md:mb-14 md:text-5xl">Do primeiro contato ao site no ar</h2>
-          <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {STEPS.map(([title, text], index) => (
-              <li key={title} className="rounded-[1.75rem] border border-surface-border bg-surface/30 p-6">
-                <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-accent/15 text-sm font-black text-accent">{index + 1}</span>
-                <h3 className="mb-2 text-lg font-black">{title}</h3>
-                <p className="text-sm font-medium text-foreground/65">{text}</p>
-              </li>
-            ))}
-          </ol>
-          <div className="mt-8 text-center">
-            <Link href="/tutorial" className="group inline-flex items-center gap-2 text-sm font-black text-accent hover:opacity-80">
-              Ver o passo a passo completo <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Para desenvolvedores */}
-      <section className="relative z-10 bg-foreground px-4 py-16 text-background md:px-6 md:py-20">
-        <div className="mx-auto flex max-w-6xl flex-col gap-8 md:flex-row md:items-center md:justify-between">
-          <div>
-            <Code2 className="mb-4 h-9 w-9 text-accent" aria-hidden="true" />
-            <h2 className="mb-4 text-3xl font-black tracking-tighter md:text-4xl">Você desenvolve sites? Encontre clientes aqui.</h2>
-            <ul className="flex flex-col gap-1.5 text-base font-semibold text-background/75 md:flex-row md:gap-6">
-              <li>Perfil com portfólio e especialidades</li>
-              <li>Pedidos de pequenos negócios pela plataforma</li>
-              <li>Etapas e acordos registrados</li>
-            </ul>
-          </div>
-          <div className="flex shrink-0 flex-col items-start gap-3 md:items-end">
-            <Link href="/sou-desenvolvedor" className="group inline-flex items-center gap-2 rounded-2xl bg-background px-6 py-4 text-sm font-black text-foreground transition-transform hover:scale-[1.03]">
-              Conhecer a rede <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </Link>
-            <Link href="/acordo-desenvolvedor" className="text-sm font-bold text-background/70 underline underline-offset-4 hover:text-background">
-              Ler o acordo do desenvolvedor
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section id="faq" className="relative z-10 border-t border-surface-border bg-background px-4 py-20 md:px-6 md:py-28">
-        <div className="mx-auto max-w-4xl">
-          <h2 className="mb-12 text-center text-3xl font-black tracking-tighter md:text-5xl">Dúvidas frequentes</h2>
-          <div className="mb-10 flex flex-col gap-3.5">
-            {FAQ.map((item, idx) => {
-              const isOpen = openFaq === idx;
-              return (
-                <div key={item.q} className={`overflow-hidden rounded-2xl border border-surface-border bg-surface/40 transition-all duration-300 ${isOpen ? "shadow-md hover:border-accent/40" : "hover:border-foreground/10"}`}>
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    aria-expanded={isOpen}
-                    className="flex w-full cursor-pointer items-center justify-between gap-4 p-5 text-left text-sm font-black text-foreground md:text-base"
-                  >
-                    <span className={isOpen ? "text-accent" : ""}>{item.q}</span>
-                    {isOpen ? <ChevronUp className="h-4 w-4 shrink-0 text-accent" /> : <ChevronDown className="h-4 w-4 shrink-0 text-foreground/50" />}
-                  </button>
-                  <AnimatePresence initial={false}>
-                    {isOpen && (
-                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2, ease: "easeInOut" }}>
-                        <div className="border-t border-surface-border/50 px-5 pb-5 pt-3.5 text-sm font-medium leading-relaxed text-foreground/70">{item.a}</div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              );
-            })}
-          </div>
-          <div className="text-center">
-            <Link href="/faq" className="group inline-flex items-center gap-2 text-xs font-black uppercase tracking-widest text-accent hover:opacity-80">
-              Ver todas as dúvidas <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Chamada final */}
-      <section className="relative z-10 border-t border-surface-border bg-background px-4 py-20 text-center md:px-6 md:py-28">
-        <h2 className="mb-8 text-3xl font-black tracking-tighter md:text-5xl">Vamos tirar seu site do papel?</h2>
-        <Link href={CLIENT_SIGNUP} className={primaryButton}>
-          Quero meu site <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
-        </Link>
-      </section>
-
-      {/* Rodapé */}
-      <footer className="relative z-10 border-t border-surface-border bg-background px-6 py-16">
-        <div className="mx-auto max-w-7xl">
-          <div className="mb-12 flex flex-col gap-5">
-            <Logo size="lg" />
-            <p className="max-w-sm font-semibold text-foreground/65">Tecnologia para pequenos negócios terem presença profissional na internet.</p>
-          </div>
-          <div className="flex flex-col items-center justify-between gap-6 border-t border-surface-border pt-10 text-center md:flex-row md:text-left">
-            <div className="text-[10px] font-black uppercase tracking-[0.4em] text-foreground/50">
-              © {new Date().getFullYear()} Susanoo Operações Digitais.
+          <form onSubmit={(event) => { event.preventDefault(); document.getElementById("monte")?.scrollIntoView({ behavior: "smooth" }); }}>
+            <label htmlFor="hero-name" className="mb-3 block font-medium">Como se chama o seu negócio?</label>
+            <div className="flex h-16 items-center rounded-full bg-white pl-5 pr-2 text-black md:pl-6 focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-white">
+              <input id="hero-name" value={name} maxLength={28} autoComplete="organization" onChange={(event) => setName(event.target.value)} placeholder="Digite o nome" className="h-full min-w-0 flex-1 bg-transparent text-lg font-medium outline-none placeholder:text-black/55" />
+              <button type="submit" className="inline-flex h-12 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition-transform duration-150 active:scale-[0.97] md:text-base">
+                Ver prévia <ArrowDown className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
-            <nav aria-label="Links do rodapé" className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs font-bold text-foreground/60">
-              <Link href="/marketplace" className="hover:text-accent">Modelos de site</Link>
-              <Link href="/tutorial" className="hover:text-accent">Como funciona</Link>
-              <Link href="/sou-desenvolvedor" className="hover:text-accent">Para desenvolvedores</Link>
-              <Link href="/faq" className="hover:text-accent">FAQ</Link>
-              <Link href="/privacidade" className="hover:text-accent">Privacidade</Link>
-              <Link href="/termos" className="hover:text-accent">Termos de serviço</Link>
-              <Link href="/acordo-desenvolvedor" className="hover:text-accent">Acordo de desenvolvedor</Link>
-            </nav>
+          </form>
+        </div>
+      </motion.div>
+    </motion.section>
+  );
+}
+
+function Builder({ name, setName, segment, setSegment, palette, setPalette }: SiteProps & {
+  setName: (value: string) => void; setSegment: (value: Segment) => void; setPalette: (value: Palette) => void;
+}) {
+  const [phone, setPhone] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "start 0.25"] });
+  const rotateX = useTransform(scrollYProgress, [0, 1], [26, 0]);
+  const scale = useTransform(scrollYProgress, [0, 1], [0.88, 1]);
+  const choice = "cursor-pointer rounded-full text-sm font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent h-11 px-4";
+
+  return (
+    <section id="monte" className="scroll-mt-4 px-5 py-20 md:px-8 md:py-28">
+      <div className="mx-auto max-w-7xl">
+        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <h2 className={`${heading} max-w-3xl`}>Imagine o seu. Mexa à vontade.</h2>
+          <p className="max-w-xs text-foreground/70">Esta é uma prévia de exemplo. O site de verdade é feito com o seu conteúdo.</p>
+        </div>
+
+        <div className="mt-10 grid gap-8 lg:grid-cols-[17rem_1fr] lg:gap-12">
+          <div className="flex flex-col gap-7">
+            <div>
+              <label htmlFor="builder-name" className="mb-2 block text-sm font-medium text-foreground/70">Nome</label>
+              <input id="builder-name" value={name} maxLength={28} onChange={(event) => setName(event.target.value)} placeholder={SEGMENTS[segment].fallback} className="h-12 w-full border-b-2 border-foreground/25 bg-transparent font-display text-2xl font-bold outline-none transition-colors duration-150 placeholder:text-foreground/55 focus:border-foreground" />
+            </div>
+            <fieldset>
+              <legend className="mb-3 text-sm font-medium text-foreground/70">Tipo de negócio</legend>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(SEGMENTS) as Segment[]).map((key) => (
+                  <button key={key} type="button" aria-pressed={segment === key} onClick={() => setSegment(key)} className={`${choice} border border-surface-border aria-pressed:bg-foreground aria-pressed:text-background`}>
+                    {SEGMENTS[key].label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="mb-3 text-sm font-medium text-foreground/70">Cor</legend>
+              <div className="flex gap-4">
+                {(Object.keys(PALETTES) as Palette[]).map((key) => (
+                  <button key={key} type="button" aria-label={PALETTES[key].label} aria-pressed={palette === key} onClick={() => setPalette(key)} style={{ backgroundColor: PALETTES[key].main }} className="h-11 w-11 cursor-pointer rounded-full outline-2 outline-offset-3 outline-transparent transition-[outline-color,transform] duration-150 active:scale-95 aria-pressed:outline-foreground focus-visible:outline-accent" />
+                ))}
+              </div>
+            </fieldset>
+            <div className="flex gap-1" role="group" aria-label="Tamanho da tela">
+              {([[false, "Computador", Monitor], [true, "Celular", Smartphone]] as const).map(([value, label, Icon]) => (
+                <button key={label} type="button" aria-pressed={phone === value} onClick={() => setPhone(value)} className={`${choice} inline-flex items-center gap-2 text-foreground/65 hover:text-foreground aria-pressed:bg-foreground/10 aria-pressed:text-foreground`}>
+                  <Icon className="h-4 w-4" aria-hidden="true" /> {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div ref={ref} className="relative" style={{ perspective: 1400 }}>
+            <motion.div style={{ rotateX, scale, transformOrigin: "50% 100%" }}>
+              {phone ? (
+                <motion.div key="phone" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.25 }} className="mx-auto aspect-[9/17] w-full max-w-[18rem] overflow-hidden rounded-[2.5rem] border-8 border-[#2a2a31] bg-white">
+                  <SitePreview name={name} segment={segment} palette={palette} phone />
+                </motion.div>
+              ) : (
+                <motion.div key="desktop" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.25 }}>
+                  <BrowserFrame address={siteAddress(name)}><SitePreview name={name} segment={segment} palette={palette} /></BrowserFrame>
+                </motion.div>
+              )}
+            </motion.div>
           </div>
         </div>
-      </footer>
-    </div>
+      </div>
+    </section>
+  );
+}
+
+const PATHS = [
+  { title: "Modelo pronto", text: "Um site já desenhado. Você troca textos, fotos e cores e publica mais rápido.", cta: "Ver modelos", href: "/marketplace" },
+  { title: "Sob medida", text: "Você conta o objetivo e recebe um plano com prazo e investimento. Prazo mínimo de 7 dias.", cta: "Pedir orçamento", href: CLIENT_SIGNUP },
+] as const;
+
+function Paths(site: SiteProps) {
+  const [active, setActive] = useState(0);
+  return (
+    <section className="px-5 py-20 md:px-8 md:py-28">
+      <div className="mx-auto max-w-7xl">
+        <h2 className={`${heading} max-w-3xl`}>Dois caminhos, os dois a partir de R$ 200.</h2>
+        <div className={`mt-12 grid gap-4 transition-[grid-template-columns] duration-500 ease-[cubic-bezier(0.77,0,0.175,1)] ${active === 0 ? "md:grid-cols-[1.6fr_1fr]" : "md:grid-cols-[1fr_1.6fr]"}`}>
+          {PATHS.map((path, index) => (
+            <article
+              key={path.title}
+              onPointerEnter={(event) => { if (event.pointerType === "mouse") setActive(index); }}
+              onFocus={() => setActive(index)}
+              className={`flex min-w-0 flex-col overflow-hidden rounded-3xl ${index === 0 ? "bg-[#6531e0] text-white" : "bg-foreground text-background"}`}
+            >
+              <div className="p-7 md:min-h-80 md:p-10">
+                <h3 className="font-display text-3xl font-bold tracking-[-0.03em] md:text-5xl">{path.title}</h3>
+                <p className="mt-4 max-w-sm leading-relaxed opacity-85">{path.text}</p>
+                <Link href={path.href} className="group mt-6 inline-flex items-center gap-2 font-semibold underline decoration-2 underline-offset-8">
+                  {path.cta} <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-1" aria-hidden="true" />
+                </Link>
+              </div>
+              <div className="relative mt-auto h-56 md:h-80" aria-hidden="true">
+                <div className="absolute left-7 top-2 w-[40rem] md:left-10 md:w-[44rem]">
+                  <BrowserFrame address={index === 0 ? siteAddress(site.name) : "rascunho"}><SitePreview {...site} wireframe={index === 1} /></BrowserFrame>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default function Home() {
+  const [name, setName] = useState("");
+  const [segment, setSegment] = useState<Segment>("cafe");
+  const [palette, setPalette] = useState<Palette>("vermelho");
+  const site = { name, segment, palette };
+
+  return (
+    <main className="relative bg-background text-foreground selection:bg-accent selection:text-white">
+      <Hero name={name} setName={setName} />
+      <Builder {...site} setName={setName} setSegment={setSegment} setPalette={setPalette} />
+      <ProjectStory {...site} />
+
+      <section className="px-5 py-28 md:px-8 md:py-44">
+        <LitText
+          className="mx-auto max-w-5xl font-display text-3xl font-bold leading-[1.15] tracking-[-0.03em] md:text-6xl md:leading-[1.08]"
+          text="Você só paga depois de aprovar o que vai ser feito. O pagamento passa pelo Mercado Pago, no Pix ou no cartão. Você revisa antes de publicar e tem 7 dias de suporte depois da entrega."
+        />
+      </section>
+
+      <Paths {...site} />
+
+      <section className="px-5 py-20 md:px-8 md:py-28">
+        <div className="mx-auto grid max-w-7xl gap-12 lg:grid-cols-[0.7fr_1fr]">
+          <div>
+            <h2 className={heading}>Antes de começar</h2>
+            <Link href="/faq" className="mt-6 inline-flex font-semibold underline decoration-2 underline-offset-8">Ver todas as dúvidas</Link>
+          </div>
+          <Accordion items={FAQ} />
+        </div>
+      </section>
+
+      <section className="px-5 pb-24 pt-12 md:px-8 md:pb-32">
+        <div className="mx-auto max-w-7xl">
+          <h2 className="font-display text-[clamp(2.7rem,9vw,8rem)] font-bold leading-[0.96] tracking-[-0.04em] text-balance [overflow-wrap:anywhere]">
+            Vamos colocar {name.trim() || "seu negócio"} no ar?
+          </h2>
+          <div className="mt-10 flex flex-col gap-5 sm:flex-row sm:items-center">
+            <Link href={CLIENT_SIGNUP} className="group inline-flex h-14 items-center justify-center gap-2 rounded-full bg-foreground px-8 text-lg font-semibold text-background transition-transform duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+              Quero meu site <ArrowRight className="h-5 w-5 transition-transform duration-150 group-hover:translate-x-1" aria-hidden="true" />
+            </Link>
+            <p className="text-foreground/70">Criar conta é grátis.</p>
+          </div>
+          <p className="mt-16 text-foreground/70">
+            Você desenvolve sites? <Link href="/sou-desenvolvedor" className="font-semibold text-foreground underline underline-offset-4">Conheça a rede Susanoo</Link>
+          </p>
+        </div>
+      </section>
+      <PublicFooter />
+    </main>
   );
 }
