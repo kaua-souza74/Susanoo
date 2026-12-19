@@ -6,9 +6,10 @@ const mocks = registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === "server-only") return { shortCircuit: true, url: "mock:server-only" };
     if (specifier === "./supabase-admin") return { shortCircuit: true, url: "mock:payment-client" };
-    if (["./services", "./status"].includes(specifier)) {
+    if (["./services", "./status", "./marketplace-cart"].includes(specifier)) {
       return nextResolve(new URL(`${specifier}.ts`, context.parentURL).href, context);
     }
+    if (specifier === "@/lib/project-stage") return nextResolve(new URL("../src/lib/project-stage.ts", import.meta.url).href, context);
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
@@ -32,7 +33,7 @@ const order = {
   approvedAt: "2026-01-01T00:00:00Z",
 };
 const approvedSnapshot = {
-  providerOrderId: order.providerOrderId, externalReference: order.externalReference,
+  providerOrderId: order.providerOrderId, externalReference: order.externalReference, amountInCents: order.amountInCents, currency: "BRL",
   status: "approved", providerStatus: "processed", providerStatusDetail: "accredited",
 };
 
@@ -46,6 +47,10 @@ function database(status) {
   const writes = [];
   globalThis.paymentOrderTestClient = {
     from(table) {
+      if (table === "marketplace_purchases") {
+        const query = { update: () => query, select: () => query, eq: () => query, in: () => query, then: (ok) => ok({ data: [], error: null }) };
+        return query;
+      }
       assert.equal(table, "payment_orders");
       let changes;
       const filters = {};

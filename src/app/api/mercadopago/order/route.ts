@@ -33,6 +33,7 @@ import {
   savePaymentOrderItems,
   type CheckoutCharge,
 } from "@/lib/mercadopago/marketplace-cart";
+import { prepareProviderCharge, releaseRefusedCharge } from "@/lib/mercadopago/checkout-guard";
 import type { PixOrderResponse } from "@/lib/mercadopago/types";
 import { rejectPaymentInReadOnlyDevelopment } from "@/lib/mercadopago/development-guard";
 
@@ -136,6 +137,8 @@ export async function POST(request: Request) {
       return successResponse(syncedOrder, snapshot, 200);
     }
 
+    await prepareProviderCharge(paymentOrder);
+
     const amount = (paymentOrder.amountInCents / 100).toFixed(2);
     const providerOrder = await getMercadoPagoOrderClient().create({
       body: {
@@ -167,6 +170,9 @@ export async function POST(request: Request) {
       requestOptions: {
         idempotencyKey: paymentOrder.idempotencyKey,
       },
+    }).catch(async (error: unknown) => {
+      await releaseRefusedCharge(paymentOrder, error);
+      throw error;
     });
 
     const snapshot = extractMercadoPagoOrderSnapshot(providerOrder);

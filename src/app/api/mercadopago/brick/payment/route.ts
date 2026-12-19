@@ -31,6 +31,7 @@ import {
   savePaymentOrderItems,
   type CheckoutCharge,
 } from "@/lib/mercadopago/marketplace-cart";
+import { prepareProviderCharge, releaseRefusedCharge } from "@/lib/mercadopago/checkout-guard";
 import type { BrickPaymentResponse } from "@/lib/mercadopago/types";
 import { rejectPaymentInReadOnlyDevelopment } from "@/lib/mercadopago/development-guard";
 
@@ -127,6 +128,8 @@ export async function POST(request: Request) {
       return errorResponse("O carrinho mudou desde o início do pagamento. Atualize a página.", 409);
     }
 
+    if (!paymentOrder.providerOrderId) await prepareProviderCharge(paymentOrder);
+
     const orderClient = getMercadoPagoOrderClient();
     logSafePaymentMetadata({
       stage: "brick_payment_request",
@@ -188,6 +191,7 @@ export async function POST(request: Request) {
         providerPayerEmail,
         body.deviceSessionId ?? "",
       ]);
+      if (!paymentOrder.providerOrderId) await releaseRefusedCharge(paymentOrder, error);
       throw error;
     }
 

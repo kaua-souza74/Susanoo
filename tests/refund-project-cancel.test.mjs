@@ -13,7 +13,7 @@ registerHooks({
   resolve(specifier, context, next) {
     if (specifier === "server-only") return { shortCircuit: true, url: "mock:empty" };
     if (specifier === "./supabase-admin") return { shortCircuit: true, url: "mock:admin" };
-    if (specifier === "./services") return next("./services.ts", context);
+    if (specifier === "./services" || specifier === "./status") return next(`${specifier}.ts`, context);
     if (specifier === "@/lib/project-stage") return next(new URL("../src/lib/project-stage.ts", import.meta.url).href, context);
     return next(specifier, context);
   },

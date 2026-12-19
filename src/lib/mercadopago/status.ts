@@ -42,6 +42,11 @@ export function canApplyPaymentStatus(
   return false;
 }
 
+/** Pedidos criados com credenciais de teste do Mercado Pago começam com ORDTST. */
+export function isTestProviderOrder(providerOrderId: string | null | undefined): boolean {
+  return Boolean(providerOrderId?.startsWith("ORDTST"));
+}
+
 export function isTerminalPaymentStatus(status: PaymentStatus): boolean {
   return status !== "pending";
 }
