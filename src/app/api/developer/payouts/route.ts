@@ -2,9 +2,11 @@ import "server-only";
 
 import { NextResponse } from "next/server";
 import { getAdminServiceClient } from "@/lib/admin/server";
+import { ADMIN_NOTIFICATION_RECIPIENT_ID } from "@/lib/admin/notification-recipient";
 import { getUserFromBearer } from "@/lib/account/deletion";
 import { isSameOriginRequest } from "@/lib/request-origin";
-import { getDeveloperBalance, PAYOUT_HOLD_DAYS } from "@/lib/payouts/balance";
+import { getDeveloperBalance } from "@/lib/payouts/balance";
+import { PAYOUT_HOLD_DAYS } from "@/lib/payouts/hold";
 import {
   isValidCnpj,
   isValidCpf,
@@ -69,7 +71,7 @@ export async function GET(request: Request) {
 
   try {
     const db = getAdminServiceClient();
-    const [account, payouts, balance] = await Promise.all([
+    const [account, payouts, balance, request_] = await Promise.all([
       db.from("developer_payout_accounts")
         .select("holder_name, document_type, document, pix_key_type, pix_key, status, review_note, updated_at")
         .eq("user_id", auth.userId).maybeSingle<AccountRow>(),
@@ -77,12 +79,19 @@ export async function GET(request: Request) {
         .select("id, amount_cents, status, reference, paid_at")
         .eq("dev_id", auth.userId).order("paid_at", { ascending: false }).limit(20),
       getDeveloperBalance(auth.userId),
+      db.from("developer_payout_requests")
+        .select("amount_cents, status, review_note, created_at")
+        .eq("dev_id", auth.userId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
-    if (account.error || payouts.error) return json({ error: "Não foi possível carregar seus recebimentos." }, 503);
+    if (account.error || payouts.error || request_.error) return json({ error: "Não foi possível carregar seus recebimentos." }, 503);
     return json({
       account: publicAccount(account.data ?? null),
       balance,
       holdDays: PAYOUT_HOLD_DAYS,
+      lastRequest: request_.data && {
+        amountCents: request_.data.amount_cents, status: request_.data.status,
+        reviewNote: request_.data.review_note, createdAt: request_.data.created_at,
+      },
       payouts: (payouts.data ?? []).map((row) => ({
         id: row.id, amountCents: row.amount_cents, status: row.status, reference: row.reference, paidAt: row.paid_at,
       })),
@@ -140,4 +149,42 @@ export async function PUT(request: Request) {
   if (error) return json({ error: "Não foi possível salvar sua conta de recebimento." }, 503);
 
   return json({ account: publicAccount(data) });
+}
+
+/** Pede o saque de todo o saldo liberado. O valor é calculado aqui, nunca vem do navegador. */
+export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) return json({ error: "Origem inválida." }, 403);
+  const auth = await requireDeveloper(request);
+  if (auth.error) return auth.error;
+
+  try {
+    const db = getAdminServiceClient();
+    const [account, balance] = await Promise.all([
+      db.from("developer_payout_accounts").select("holder_name, status").eq("user_id", auth.userId).maybeSingle(),
+      getDeveloperBalance(auth.userId),
+    ]);
+    if (account.error) return json({ error: "Não foi possível conferir sua conta." }, 503);
+    if (account.data?.status !== "verified") return json({ error: "Sua conta Pix precisa ser aprovada antes do saque." }, 409);
+    if (balance.availableCents <= 0) return json({ error: "Você ainda não tem saldo liberado para saque." }, 409);
+
+    const { data, error } = await db.from("developer_payout_requests")
+      .insert({ dev_id: auth.userId, amount_cents: balance.availableCents }).select("id").single();
+    if (error?.code === "23505") return json({ error: "Você já tem um pedido de saque em andamento." }, 409);
+    if (error) return json({ error: "Não foi possível registrar o pedido de saque." }, 503);
+
+    const amount = (balance.availableCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    // O pedido já está salvo e aparece em Repasses mesmo se o aviso falhar.
+    const { error: notifyError } = await db.from("notifications").insert({
+      id: data.id,
+      title: "Novo pedido de saque",
+      content: `${account.data.holder_name} pediu o saque de ${amount}.`,
+      type: "payout_request",
+      read: false,
+      user_id: ADMIN_NOTIFICATION_RECIPIENT_ID,
+    });
+    if (notifyError) console.error(JSON.stringify({ route: "developer/payouts", stage: "notify_failed", request_id: data.id }));
+    return json({ ok: true }, 201);
+  } catch {
+    return json({ error: "Não foi possível registrar o pedido de saque." }, 503);
+  }
 }

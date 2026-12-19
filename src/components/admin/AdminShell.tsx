@@ -128,7 +128,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         const result = await response.json();
         if (active) {
           const unread = (result.notifications ?? []).filter((notification: { type?: string; read?: boolean }) =>
-            notification.type === "marketplace_submission" && notification.read === false,
+            (notification.type === "marketplace_submission" || notification.type === "payout_request") && notification.read === false,
           ).length;
           setUnreadMarketplaceNotifications(unread);
         }

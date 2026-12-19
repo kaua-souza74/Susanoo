@@ -13,7 +13,7 @@ type Account = {
   review_note: string | null;
 };
 type Balance = { totalSalesCents: number; onHoldCents: number; availableCents: number; paidOutCents: number; salesCount: number };
-type Developer = { id: string; name: string | null; email: string | null; account: Account | null; balance: Balance };
+type Developer = { id: string; name: string | null; email: string | null; account: Account | null; balance: Balance; request: { id: string; amount_cents: number; created_at: string } | null };
 type Payout = { id: string; dev_id: string; amount_cents: number; status: "paid" | "reversed"; reference: string | null; paid_at: string; developerName: string | null };
 
 const money = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -74,6 +74,11 @@ export default function AdminPayoutsPage() {
     if (note) void act(`review-${devId}`, { action: "review", devId, status: "rejected", note });
   };
 
+  const rejectRequest = (requestId: string) => {
+    const note = window.prompt("Motivo da recusa do saque (o desenvolvedor vai ver):")?.trim();
+    if (note) void act(`request-${requestId}`, { action: "reject_request", requestId, note });
+  };
+
   const submitPay = (event: React.FormEvent) => {
     event.preventDefault();
     if (!payForm) return;
@@ -88,7 +93,7 @@ export default function AdminPayoutsPage() {
       <header>
         <h1 className="flex items-center gap-2 text-2xl font-semibold"><Wallet className="h-6 w-6 text-accent" /> Repasses</h1>
         <p className="mt-1 max-w-3xl text-sm text-foreground/65">
-          Envie o Pix pelo app do banco e depois registre aqui com o ID da transação. Esta tela não envia dinheiro: ela só anota o repasse e desconta do saldo do desenvolvedor.
+          Envie o Pix pelo app do banco e depois registre aqui com o ID da transação. Esta tela não envia dinheiro: ela só anota o repasse, desconta do saldo do desenvolvedor e fecha o pedido de saque.
         </p>
       </header>
 
@@ -113,6 +118,17 @@ export default function AdminPayoutsPage() {
                   <div><dt className="text-xs text-foreground/55">Vendas</dt><dd className="tabular-nums">{dev.balance.salesCount}</dd></div>
                 </dl>
               </div>
+
+              {dev.request && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-accent/10 p-4 text-sm ring-1 ring-accent/30">
+                  <p>
+                    <strong className="font-semibold">Pediu saque de {money(dev.request.amount_cents)}</strong> em {new Date(dev.request.created_at).toLocaleDateString("pt-BR")}.
+                    {dev.balance.availableCents < dev.request.amount_cents && <span className="mt-1 block text-amber-300">O saldo caiu depois do pedido, provavelmente por estorno. Envie no máximo {money(dev.balance.availableCents)}.</span>}
+                    {dev.account?.status !== "verified" && <span className="mt-1 block text-amber-300">A conta Pix mudou e precisa ser aprovada antes do envio.</span>}
+                  </p>
+                  <button type="button" disabled={busy !== null} onClick={() => rejectRequest(dev.request!.id)} className="h-9 rounded-lg px-3 ring-1 ring-surface-border hover:bg-red-500/10 hover:text-red-300 disabled:opacity-50">Recusar pedido</button>
+                </div>
+              )}
 
               <div className="mt-4 border-t border-surface-border pt-4 text-sm">
                 {!dev.account ? (
@@ -140,7 +156,7 @@ export default function AdminPayoutsPage() {
                   </button>
                 )}
                 {dev.account?.status === "verified" && dev.balance.availableCents > 0 && payForm?.devId !== dev.id && (
-                  <button type="button" onClick={() => setPayForm({ devId: dev.id, amount: (dev.balance.availableCents / 100).toFixed(2).replace(".", ","), reference: "" })} className="h-9 rounded-lg bg-accent px-3 text-sm font-medium text-white">
+                  <button type="button" onClick={() => setPayForm({ devId: dev.id, amount: (Math.min(dev.request?.amount_cents ?? Infinity, dev.balance.availableCents) / 100).toFixed(2).replace(".", ","), reference: "" })} className="h-9 rounded-lg bg-accent px-3 text-sm font-medium text-white">
                     Registrar Pix enviado
                   </button>
                 )}
