@@ -30,7 +30,7 @@ import {
     Check,
     User
 } from "lucide-react";
-import { LIVE_STAGE, PROJECT_STAGES, projectStage } from "@/lib/project-stage";
+import { LIVE_STAGE, PROJECT_STAGES, isProjectCancelled, projectStage } from "@/lib/project-stage";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { PageSkeleton } from "@/components/ui/skeleton";
 
@@ -400,7 +400,12 @@ export default function AdminDeploy() {
                         <div className="flex items-start justify-between mb-8">
                             <div className="flex-1">
                                 <h2 className="text-3xl font-semibold text-white tracking-tighter mb-2 truncate max-w-[200px]">{proj.name}</h2>
-                                {proj.deploy_url ? (
+                                {isProjectCancelled(proj) ? (
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                                        <span className="text-xs font-medium text-foreground/70">Cancelado · compra estornada</span>
+                                    </div>
+                                ) : proj.deploy_url ? (
                                     <div className="flex items-center gap-2">
                                         <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                                         <span className="text-xs font-medium text-foreground/70">No ar</span>

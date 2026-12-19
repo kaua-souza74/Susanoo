@@ -1,4 +1,5 @@
 "use client";
+import { isProjectCancelled } from "@/lib/project-stage";
 import Link from "next/link";
 import { ProgressiveImage } from "@/components/ui/progressive-image";
 import { PageSkeleton } from "@/components/ui/skeleton";
@@ -145,13 +146,14 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
          if (userId) {
            setViewerId(userId);
            const [projectsResult, marketplacePurchasesResult] = await Promise.all([
-             supabase.from("projects").select("id,name,description").eq("client_id", userId),
+             supabase.from("projects").select("id,name,description,status").eq("client_id", userId),
              supabase.from("marketplace_purchases").select("template_id,status").eq("buyer_id", userId),
            ]);
            if (projectsResult.error) {
              console.error("Erro ao carregar compras do usuário:", projectsResult.error);
            } else {
-             userPurchasesList = projectsResult.data ?? [];
+             // Compra estornada não conta: a pessoa pode comprar o modelo de novo.
+             userPurchasesList = (projectsResult.data ?? []).filter((project) => !isProjectCancelled(project));
            }
            setPurchasedProjects(userPurchasesList);
 
@@ -161,7 +163,7 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
            });
            const templateIdsFromPurchases = marketplacePurchasesResult.error
              ? []
-             : (marketplacePurchasesResult.data ?? []).flatMap((purchase) => typeof purchase.template_id === "string" ? [purchase.template_id.toLowerCase()] : []);
+             : (marketplacePurchasesResult.data ?? []).flatMap((purchase) => purchase.status !== "refunded" && typeof purchase.template_id === "string" ? [purchase.template_id.toLowerCase()] : []);
            setPurchasedTemplateIds([...new Set([...templateIdsFromProjects, ...templateIdsFromPurchases])]);
            const completedTemplateIds = marketplacePurchasesResult.error
              ? []

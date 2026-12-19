@@ -7,7 +7,7 @@ import { ArrowUpRight, Code2, FolderKanban, Inbox, ShieldCheck, Users, Wallet } 
 import { AdminHero, type Activity } from "@/components/admin/AdminHero";
 import { CountUp, SpotlightCard } from "@/components/dev-home/effects";
 import { AreaChart, AreaChartLoading, BarChart, BarChartLoading, HBarChart, HBarChartLoading, RingChart, RingChartLoading, Sparkline, type Point } from "@/components/dev-home/charts";
-import { PROJECT_STAGES, projectStage } from "@/lib/project-stage";
+import { PROJECT_STAGES, isProjectCancelled, projectStage } from "@/lib/project-stage";
 
 type Project = { id: string; name: string; description: string | null; created_at: string; status: string | null; manual_progress: number | null; deploy_url: string | null; developer_id: string | null };
 type Template = { id: string; name: string; price: number | string | null; status: string; views: number | null; created_at: string };
@@ -45,7 +45,8 @@ export default function AdminOverview() {
   const loading = !data && !error;
 
   const m = useMemo(() => {
-    const projects = data?.projects ?? [];
+    // Compra estornada não entra em faturamento nem nas etapas.
+    const projects = (data?.projects ?? []).filter((p) => !isProjectCancelled(p));
     const templates = data?.templates ?? [];
     const priceById = new Map(templates.map((t) => [t.id.toLowerCase(), Number(t.price) || 0]));
     const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -225,12 +226,13 @@ export default function AdminOverview() {
                   <ul className="mt-4 divide-y divide-surface-border">
                     {data!.projects.slice(0, 6).map((p) => {
                       const st = projectStage(p);
+                      const cancelled = isProjectCancelled(p);
                       return (
                         <li key={p.id} className="flex items-center gap-3 py-3">
-                          <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: STAGE_COLORS[st] }} />
+                          <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: cancelled ? "#ef4444" : STAGE_COLORS[st] }} />
                           <p className="min-w-0 flex-1 truncate text-sm">{p.name}</p>
-                          {!p.developer_id && !p.deploy_url && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-600 dark:text-amber-400">Sem dev</span>}
-                          <span className="rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[11px] text-foreground/75">{PROJECT_STAGES[st]!.label}</span>
+                          {!cancelled && !p.developer_id && !p.deploy_url && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-600 dark:text-amber-400">Sem dev</span>}
+                          <span className="rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[11px] text-foreground/75">{cancelled ? "Cancelado" : PROJECT_STAGES[st]!.label}</span>
                           <span className="hidden w-20 text-right text-xs text-foreground/50 sm:block">{new Date(p.created_at).toLocaleDateString("pt-BR", { day: "numeric", month: "short" }).replace(".", "")}</span>
                         </li>
                       );

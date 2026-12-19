@@ -15,8 +15,6 @@ import {
   MessageSquareText,
   Plus,
   Settings,
-  Sun,
-  Moon,
   ShoppingBag,
   Sparkles,
   User,
@@ -24,7 +22,6 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { useTheme } from "@/components/theme-provider";
 import { isUserAdmin } from "@/lib/admin/access";
 import { getProfileAccountType } from "@/lib/commerce/account-role";
 import AccountDeletionGuard from "@/components/account/AccountDeletionGuard";
@@ -244,7 +241,6 @@ function SidebarContent({ userType, pathname, accountName, accountAvatarUrl, unr
           <NavItem onNavigate={onNavigate} compact={compact} icon={<Calendar className="h-5 w-5" />} label="Progresso Integrado" active={Boolean(pathname === "/timeline" || pathname?.startsWith("/kanban/"))} href="/timeline" />
           <div className="mx-auto my-2 h-px w-8 bg-surface-border transition-[width] duration-150 group-hover/sidebar:w-full group-focus-within/sidebar:w-full" aria-hidden="true" />
           <NavItem onNavigate={onNavigate} compact={compact} icon={<Settings className="h-5 w-5" />} label="Configurações" active={pathname === "/settings"} href="/settings" />
-          {userType === "Desenvolvedor" && <ThemeNavButton compact={compact} />}
         </nav>
 
       </div>
@@ -278,34 +274,5 @@ function NavItem({ icon, label, active = false, href, warning = false, badge = 0
         <span className={`${compact ? "absolute right-1 top-1" : "ml-2"} flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[9px] font-black text-white ${warning ? "bg-amber-500" : "bg-red-500"}`}>{warning ? "!" : badge > 99 ? "99+" : badge}</span>
       ) : null}
     </Link>
-  );
-}
-
-function ThemeNavButton({ compact = false }: { compact?: boolean }) {
-  const { theme, toggleTheme } = useTheme();
-  const isDark = theme === "dark";
-  const label = isDark ? "Modo claro" : "Modo escuro";
-  const labelClass = compact
-    ? "max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-[max-width,opacity] duration-150 group-hover/sidebar:max-w-48 group-hover/sidebar:opacity-100 group-focus-within/sidebar:max-w-48 group-focus-within/sidebar:opacity-100"
-    : "whitespace-nowrap";
-  const layoutClass = compact
-    ? "justify-center px-0 gap-0 group-hover/sidebar:justify-start group-hover/sidebar:px-3 group-hover/sidebar:gap-3 group-focus-within/sidebar:justify-start group-focus-within/sidebar:px-3 group-focus-within/sidebar:gap-3"
-    : "justify-start gap-3 px-3";
-  return (
-    <button
-      type="button"
-      onClick={(event) => {
-        const b = event.currentTarget.getBoundingClientRect();
-        toggleTheme({ x: b.left + 24, y: b.top + b.height / 2 });
-      }}
-      aria-label={label}
-      title={compact ? label : undefined}
-      className={`group/item flex h-12 shrink-0 items-center overflow-hidden rounded-2xl text-sm font-medium text-foreground/70 transition-all hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${layoutClass}`}
-    >
-      <span className="flex h-6 w-6 shrink-0 items-center justify-center text-foreground/60 group-hover/item:text-foreground">
-        {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-      </span>
-      <span className={labelClass}>{label}</span>
-    </button>
   );
 }

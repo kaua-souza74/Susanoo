@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
+import { CANCELLED_STATUS } from "@/lib/project-stage";
 import type { PaymentOrder } from "./payment-orders";
 import { MARKETPLACE_CART_SERVICE_ID } from "./services";
 import { getSupabaseAdminClient } from "./supabase-admin";
@@ -219,7 +220,7 @@ export async function fulfillMarketplaceCartOrder(order: PaymentOrder): Promise<
   }
 
   const projects = items.map((item) => ({
-    id: deterministicUuid(NOTIFICATION_NAMESPACE, `marketplace-order-project:${order.id}:${item.templateId}`, 5),
+    id: orderProjectId(order.id, item.templateId),
     name: item.name,
     client_id: order.userId,
     developer_id: null,
@@ -266,6 +267,54 @@ export async function fulfillMarketplaceCartOrder(order: PaymentOrder): Promise<
     .update({ fulfilled_at: new Date().toISOString() })
     .eq("id", order.id)
     .is("fulfilled_at", null);
+}
+
+function orderProjectId(orderId: string, templateId: string) {
+  return deterministicUuid(NOTIFICATION_NAMESPACE, `marketplace-order-project:${orderId}:${templateId}`, 5);
+}
+
+/**
+ * Compra estornada: cancela os projetos do pedido e avisa cliente e desenvolvedor.
+ * Nada é apagado. Pode rodar de novo sem repetir avisos (webhook reenviado).
+ */
+export async function cancelRefundedOrderProjects(order: Pick<PaymentOrder, "id">): Promise<void> {
+  const supabase = getSupabaseAdminClient();
+  const purchases = await supabase
+    .from("marketplace_purchases")
+    .select("template_id")
+    .eq("payment_order_id", order.id)
+    .eq("status", "refunded");
+  if (purchases.error) throw new MarketplaceCartError("Não foi possível ler a compra estornada.", 503);
+  const ids = (purchases.data ?? []).map((row) => orderProjectId(order.id, String(row.template_id)));
+  if (!ids.length) return;
+
+  const cancelled = await supabase
+    .from("projects")
+    .update({ status: CANCELLED_STATUS })
+    .in("id", ids)
+    .select("id,name,client_id,developer_id");
+  if (cancelled.error) throw new MarketplaceCartError("Não foi possível cancelar o projeto da compra.", 503);
+
+  const notices = (cancelled.data ?? []).flatMap((project) => {
+    const name = String(project.name ?? "Projeto").slice(0, 160);
+    const notice = (userId: string, content: string) => ({
+      id: deterministicUuid(NOTIFICATION_NAMESPACE, `project-cancelled:${project.id}:${userId}`, 5),
+      title: `Projeto cancelado: ${name}`,
+      content,
+      type: `project_cancelled:${project.id}`,
+      read: false,
+      user_id: userId,
+    });
+    return [
+      ...(project.client_id ? [notice(project.client_id, `O pagamento de “${name}” foi estornado e o projeto foi cancelado. As conversas e os arquivos continuam guardados.`)] : []),
+      ...(project.developer_id && project.developer_id !== project.client_id
+        ? [notice(project.developer_id, `A compra de “${name}” foi estornada. O projeto foi cancelado e a venda saiu do seu saldo. Não é preciso continuar o trabalho.`)]
+        : []),
+    ];
+  });
+  if (!notices.length) return;
+  const notified = await supabase.from("notifications").upsert(notices, { onConflict: "id", ignoreDuplicates: true });
+  if (notified.error) throw new MarketplaceCartError("Não foi possível avisar sobre o cancelamento.", 503);
 }
 
 export type CheckoutCharge = {

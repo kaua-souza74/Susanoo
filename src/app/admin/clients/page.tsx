@@ -7,7 +7,7 @@ import { ArrowUpRight, Calendar, Check, Clock, Copy, ExternalLink, FolderKanban,
 import { PageSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { CountUp, SpotlightCard } from "@/components/dev-home/effects";
 import { BarChart, type Point } from "@/components/dev-home/charts";
-import { PROJECT_STAGES, projectStage } from "@/lib/project-stage";
+import { PROJECT_STAGES, isProjectCancelled, projectStage } from "@/lib/project-stage";
 
 type Client = { id: string; name: string | null; email: string | null; role: string; created_at: string | null; avatar_url: string | null; verified?: boolean | null };
 type ClientProject = {
@@ -286,7 +286,7 @@ export default function AdminClients() {
                               <div className="flex items-start justify-between gap-3">
                                 <p className="min-w-0 flex-1 truncate text-sm font-medium">{p.name}</p>
                                 <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[11px] text-foreground/75">
-                                  <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: STAGE_COLORS[st] }} />{PROJECT_STAGES[st]!.label}
+                                  <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: isProjectCancelled(p) ? "#ef4444" : STAGE_COLORS[st] }} />{isProjectCancelled(p) ? "Cancelado" : PROJECT_STAGES[st]!.label}
                                 </span>
                               </div>
                               <div className="mt-3 flex items-center gap-3">

@@ -6,6 +6,7 @@ import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { ArrowRight, ArrowUpRight, Check, ChevronDown, FolderKanban, LoaderCircle, MessageSquareText, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { PageSkeleton } from "@/components/ui/skeleton";
+import { isProjectCancelled } from "@/lib/project-stage";
 import { PROCESS_STAGES, SupportCard, formatBRL, formatDate, stageIndexFor } from "@/components/workspace/ProjectAside";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getProfileWorkspaceRole } from "@/lib/commerce/account-role";
@@ -276,7 +277,8 @@ function IntegratedTimelineContent() {
   const tasksAvailable = WORK_ITEMS_READ_ENABLED && !dataError;
   const liveUrl = selectedProject?.deploy_url ? (selectedProject.deploy_url.startsWith('http') ? selectedProject.deploy_url : `https://${selectedProject.deploy_url}`) : null;
 
-  const statusLine = liveUrl
+  const cancelled = isProjectCancelled(selectedProject);
+  const statusLine = cancelled ? "Cancelado" : liveUrl
     ? "Publicado"
     : !tasksAvailable
       ? "Progresso indisponível"
@@ -287,7 +289,7 @@ function IntegratedTimelineContent() {
           : stageIndexFor(selectedProject, false, 0) > 0
             ? `Em ${PROCESS_STAGES[stageIndexFor(selectedProject, false, 0)]?.label.toLowerCase() ?? "andamento"}`
             : "Aguardando início";
-  const canManage = !!selectedProject && !!userId && selectedProject.developer_id === userId;
+  const canManage = !!selectedProject && !!userId && selectedProject.developer_id === userId && !cancelled;
 
   const tabs: { key: TabType; label: string; count?: number | string }[] = [
     { key: "overview", label: "Visão geral" },
@@ -372,7 +374,7 @@ function IntegratedTimelineContent() {
               <h1 className="truncate text-2xl font-semibold tracking-[-0.02em]">{selectedProject?.name}</h1>
             )}
             <p className="mt-1 flex items-center gap-1.5 text-sm text-foreground/65">
-              <span className={`h-1.5 w-1.5 rounded-full ${liveUrl || computedPct === 100 ? "bg-emerald-500" : taskProgress.hasTasks ? "bg-accent" : "bg-foreground/30"}`} aria-hidden="true" />
+              <span className={`h-1.5 w-1.5 rounded-full ${cancelled ? "bg-red-500" : liveUrl || computedPct === 100 ? "bg-emerald-500" : taskProgress.hasTasks ? "bg-accent" : "bg-foreground/30"}`} aria-hidden="true" />
               {statusLine}
             </p>
           </div>
@@ -387,6 +389,12 @@ function IntegratedTimelineContent() {
             )}
           </div>
         </header>
+
+        {cancelled && (
+          <p role="status" className="mt-6 rounded-xl border border-red-500/25 bg-red-500/[0.05] p-4 text-sm text-foreground/75">
+            Este projeto foi cancelado porque a compra foi estornada. As conversas e os arquivos continuam guardados.
+          </p>
+        )}
 
         <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0">
@@ -415,7 +423,7 @@ function IntegratedTimelineContent() {
 
         {activeTab === "overview" && (
           <div className="space-y-10">
-            <section>
+            {!cancelled && <section>
               <div className="flex items-baseline justify-between gap-4">
                 <h2 className="text-[13px] text-foreground/60">Etapa atual</h2>
                 {taskProgress.hasTasks && tasksAvailable && <span className="text-[13px] tabular-nums text-foreground/60">{taskProgress.completedTasks} de {taskProgress.totalTasks} tarefas · {computedPct}%</span>}
@@ -479,7 +487,7 @@ function IntegratedTimelineContent() {
                   {liveUrl && <a href={liveUrl} target="_blank" rel="noopener noreferrer" className="flex h-9 items-center gap-1.5 rounded-lg bg-foreground px-4 text-[13px] font-medium text-background">Abrir site <ArrowUpRight className="h-3.5 w-3.5" /></a>}
                 </div>
               )}
-            </section>
+            </section>}
 
             {taskProgress.hasTasks && tasksAvailable && (
               <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
@@ -512,7 +520,7 @@ function IntegratedTimelineContent() {
               </div>
             )}
 
-            {currentStep && (
+            {currentStep && !cancelled && (
               <section>
                 <h2 className="text-[13px] text-foreground/60">Próxima entrega</h2>
                 <button onClick={() => setActiveTab("timeline")} className="group mt-2 flex w-full items-start justify-between gap-4 rounded-xl border border-surface-border p-4 text-left transition-colors hover:border-foreground/25">
@@ -525,7 +533,7 @@ function IntegratedTimelineContent() {
               </section>
             )}
 
-            <section>
+            {!cancelled && <section>
               <h2 className="text-[13px] text-foreground/60">Como o projeto avança</h2>
               <ol className="mt-3">
                 {PROCESS_STAGES.map((stage, i) => {
@@ -549,7 +557,7 @@ function IntegratedTimelineContent() {
                   );
                 })}
               </ol>
-            </section>
+            </section>}
           </div>
         )}
 
@@ -607,7 +615,9 @@ function IntegratedTimelineContent() {
         {activeTab === "timeline" && !canManage && (
           steps.length === 0 ? (
             <div className="flex flex-col items-center rounded-xl border border-dashed border-surface-border px-6 py-14 text-center">
-              {selectedProject?.timeline_requested ? (
+              {cancelled ? (
+                <h3 className="text-sm font-semibold">Projeto cancelado, sem cronograma</h3>
+              ) : selectedProject?.timeline_requested ? (
                 <>
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500"><Check className="h-4 w-4" /></span>
                   <h3 className="mt-3 text-sm font-semibold">Cronograma solicitado</h3>

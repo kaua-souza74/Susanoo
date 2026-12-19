@@ -20,6 +20,10 @@ export const PROJECT_STAGES = [
 export type ProjectStageKey = (typeof PROJECT_STAGES)[number]["key"];
 export const LIVE_STAGE = PROJECT_STAGES.length - 1;
 
+/** Compra estornada: o projeto fica guardado (chat e arquivos), mas fora do fluxo de trabalho. */
+export const CANCELLED_STATUS = "cancelado";
+export const isProjectCancelled = (project: { status?: string | null } | null | undefined) => project?.status === CANCELLED_STATUS;
+
 type StageSource = { deploy_url?: string | null; manual_progress?: number | null; status?: string | null } | null | undefined;
 
 /** Índice da etapa (0–5) a partir dos dados reais do projeto. */

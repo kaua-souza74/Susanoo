@@ -1,4 +1,5 @@
 "use client";
+import { isProjectCancelled } from "@/lib/project-stage";
 import { SelectMenu } from "@/components/ui/select-menu";
 
 import { use, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
@@ -23,7 +24,7 @@ type Marker = {
   color: string; comment: string; attachments: Attachment[]; status: "open" | "done"; created_at: string;
 };
 type Capture = { id: string; page_url: string; image_path: string; width: number | null; height: number | null; created_at: string };
-type Project = { id: string; name: string; client_id: string; developer_id: string | null; deploy_url: string | null };
+type Project = { id: string; name: string; client_id: string; developer_id: string | null; deploy_url: string | null; status: string | null };
 
 const BUCKET = "customization_files";
 const COLORS = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6"];
@@ -131,7 +132,7 @@ export default function CustomizeStudio({ params }: { params: Promise<{ id: stri
   const startRef = useRef<Point | null>(null);
 
   const isDeveloper = !!project && project.developer_id === userId;
-  const canMark = !!project && (project.client_id === userId || isAdmin);
+  const canMark = !!project && !isProjectCancelled(project) && (project.client_id === userId || isAdmin);
   const capture = captures.find(c => c.id === captureId) ?? null;
   const visibleMarkers = markers.filter(m => m.capture_id === captureId);
   const numbered = useMemo(() => new Map(visibleMarkers.map((m, i) => [m.id, i + 1])), [visibleMarkers]);
@@ -198,7 +199,7 @@ export default function CustomizeStudio({ params }: { params: Promise<{ id: stri
       if (!user) { window.location.replace("/login"); return; }
       setUserId(user.id);
       setIsAdmin(isUserAdmin(user));
-      const { data: proj } = await supabase.from("projects").select("id, name, client_id, developer_id, deploy_url").eq("id", projectId).maybeSingle();
+      const { data: proj } = await supabase.from("projects").select("id, name, client_id, developer_id, deploy_url, status").eq("id", projectId).maybeSingle();
       if (!active) return;
       if (!proj) { setNotFound(true); setLoading(false); return; }
       setProject(proj as Project);
@@ -213,7 +214,7 @@ export default function CustomizeStudio({ params }: { params: Promise<{ id: stri
       const latest = list[list.length - 1];
       if (latest) { setCaptureId(latest.id); void signCapture(latest); }
       setLoading(false);
-      const isClient = proj.client_id === user.id;
+      const isClient = proj.client_id === user.id && !isProjectCancelled(proj);
       try { if (isClient && !localStorage.getItem(TUTORIAL_KEY)) setShowTutorial(true); } catch { /* sem storage, sem tutorial */ }
       if (isClient && list.length === 0) void requestCapture();
     })();
