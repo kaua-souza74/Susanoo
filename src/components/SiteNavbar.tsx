@@ -17,7 +17,8 @@ const NAV_LINKS = [
 
 const PUBLIC_PATHS = ["/", "/tutorial", "/faq", "/sou-desenvolvedor"];
 
-export function SiteNavbar() {
+/** `always` mostra a barra fora das páginas públicas (vitrine aberta para visitantes). */
+export function SiteNavbar({ always = false }: { always?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -41,7 +42,7 @@ export function SiteNavbar() {
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [open]);
 
-  if (!PUBLIC_PATHS.includes(pathname)) return null;
+  if (!always && !PUBLIC_PATHS.includes(pathname)) return null;
 
   return (
     <nav

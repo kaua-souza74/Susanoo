@@ -6,6 +6,8 @@ import { useCart } from "./CartContext";
 import { ArrowRight, Lock, ShoppingCart, Trash2, X } from "lucide-react";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { useRouter } from "next/navigation";
+import { rememberPostAuthPath } from "@/lib/post-auth";
+import { supabase } from "@/lib/supabase";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 const brl = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -24,8 +26,14 @@ export function CartSidebar() {
     return () => window.removeEventListener("keydown", onKey);
   }, [isCartOpen, setIsCartOpen]);
 
-  const handleCheckout = () => {
+  const handleCheckout = async () => {
+    const session = await supabase.auth.getSession().then(({ data }) => data.session).catch(() => null);
     setIsCartOpen(false);
+    if (!session) {
+      rememberPostAuthPath("/dashboard/checkout");
+      router.push("/login");
+      return;
+    }
     router.push("/dashboard/checkout");
   };
 
@@ -111,7 +119,7 @@ export function CartSidebar() {
                     <span className="text-sm text-foreground/70">Total</span>
                     <span className="text-xl font-semibold tabular-nums tracking-[-0.02em]">{hasUnpricedItems ? "A definir" : brl(total)}</span>
                   </div>
-                  <motion.button whileTap={{ scale: 0.98 }} onClick={handleCheckout} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-sm font-semibold text-background transition-opacity hover:opacity-90">
+                  <motion.button whileTap={{ scale: 0.98 }} onClick={() => void handleCheckout()} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-sm font-semibold text-background transition-opacity hover:opacity-90">
                     <Lock className="h-4 w-4" /> Finalizar compra
                   </motion.button>
                 </footer>

@@ -28,6 +28,7 @@ export function DashboardHeaderActions({ showCart = true }: { showCart?: boolean
   const [loadingNotifications, setLoadingNotifications] = useState(true);
   const [refreshingNotifications, setRefreshingNotifications] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  const [isGuest, setIsGuest] = useState(false);
   const userIdRef = useRef<string | null>(userId);
   const fetchInProgressRef = useRef(false);
   const dismissedGlobalNotificationIds = useRef<Set<string>>(new Set());
@@ -71,9 +72,10 @@ export function DashboardHeaderActions({ showCart = true }: { showCart?: boolean
       if (error) setNotificationsError("Não foi possível verificar a sessão das notificações.");
       const nextUserId = data.session?.user.id ?? null;
       setUserId(nextUserId);
+      setIsGuest(!nextUserId && !error);
       if (!nextUserId) setLoadingNotifications(false);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => { if (active) setUserId(session?.user.id ?? null); });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => { if (active) { setUserId(session?.user.id ?? null); setIsGuest(!session); } });
     return () => { active = false; data.subscription.unsubscribe(); };
   }, []);
 
@@ -158,7 +160,7 @@ export function DashboardHeaderActions({ showCart = true }: { showCart?: boolean
     <div ref={rootRef} className="relative flex items-center gap-1.5 rounded-2xl bg-surface/80 p-1.5 shadow-[0_10px_35px_rgba(15,23,42,0.08)] backdrop-blur-xl dark:shadow-black/20">
       <ThemeToggle className="h-10 w-10" />
 
-      <button
+      {isGuest ? null : <button
         type="button"
         onClick={() => {
           if (!showNotifications) void refreshNotifications();
@@ -170,7 +172,7 @@ export function DashboardHeaderActions({ showCart = true }: { showCart?: boolean
       >
         <Bell className="h-[18px] w-[18px]" />
         {hasUnread ? <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-accent ring-2 ring-surface" /> : null}
-      </button>
+      </button>}
 
       {showCart ? (
         <button

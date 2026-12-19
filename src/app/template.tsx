@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { usePathname } from "next/navigation";
 
 // Páginas públicas já chegam visíveis no HTML: escondê-las até a hidratação atrasa a primeira imagem.
-const INSTANT_PATHS = ["/", "/tutorial", "/faq", "/sou-desenvolvedor"];
+const INSTANT_PATHS = ["/", "/tutorial", "/faq", "/sou-desenvolvedor", "/marketplace"];
 
 export default function Template({ children }: { children: React.ReactNode }) {
   const instant = INSTANT_PATHS.includes(usePathname());
