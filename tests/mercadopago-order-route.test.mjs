@@ -150,31 +150,16 @@ function resetMocks() {
   globalThis.__orderRouteMocks.providerInputs.length = 0;
 }
 
-test("PIX interno exige a conta autorizada antes de persistir ou consultar provider", async (t) => {
-  const previousEnv = process.env.VERCEL_ENV;
-  process.env.VERCEL_ENV = "production";
-  t.after(() => restoreVercelEnv(previousEnv));
-  resetMocks();
-  const response = await POST(orderRequest(checkoutSessionId, "internal-production-test"));
-  assert.equal(response.status, 403);
-  assert.equal(globalThis.__orderRouteMocks.persistenceInputs.length, 0);
-  assert.equal(globalThis.__orderRouteMocks.providerInputs.length, 0);
-});
-
-test("PIX interno autorizado usa 100 cents e a idempotency persistida no fluxo Orders", async (t) => {
+test("o antigo PIX interno de teste foi removido e é recusado mesmo para a conta que o usava", async (t) => {
   const previousEnv = process.env.VERCEL_ENV;
   process.env.VERCEL_ENV = "production";
   t.after(() => restoreVercelEnv(previousEnv));
   resetMocks();
   globalThis.__orderRouteMocks.authenticatedPayer.userId = "dd69d348-16b5-4ff8-9bdb-619126c6a734";
   const response = await POST(orderRequest(checkoutSessionId, "internal-production-test"));
-  assert.equal(response.status, 201);
-  assert.equal(globalThis.__orderRouteMocks.persistenceInputs[0].amountInCents, 100);
-  const input = globalThis.__orderRouteMocks.providerInputs[0];
-  assert.equal(input.body.total_amount, "1.00");
-  assert.equal(input.body.transactions.payments[0].amount, "1.00");
-  assert.equal(input.requestOptions.idempotencyKey, "persisted-idempotency-key");
-  assert.equal(input.body.payer.email, "comprador@exemplo.com");
+  assert.ok(response.status >= 400 && response.status < 500, `status ${response.status}`);
+  assert.equal(globalThis.__orderRouteMocks.persistenceInputs.length, 0);
+  assert.equal(globalThis.__orderRouteMocks.providerInputs.length, 0);
 });
 
 test("PIX interno rejeita amount enviado pelo cliente sem criar operação", async (t) => {

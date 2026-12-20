@@ -27,7 +27,7 @@ registerHooks({
         return {
           auth:{async getUser(token){return {data:{user:token==='h.eyJhYWwiOiJhYWwyIn0.s'?{id:'synthetic-admin',app_metadata:{is_admin:true}}:token==='forged'?{id:'synthetic-client',user_metadata:{is_admin:true,role:'admin'}}:token==='client'?{id:'synthetic-client'}:null},error:null}}},
           from(table){const chain={
-            select(columns){globalThis.__overview.lastSelection=columns;return chain},eq(){return chain},or(){return chain},order(){return chain},
+            select(columns){globalThis.__overview.lastSelection=columns;return chain},eq(){return chain},or(){return chain},order(){return chain},limit(){return chain},gte(){return chain},
             update(payload){globalThis.__overview.lastUpdate=payload;return chain},
             maybeSingle(){return Promise.resolve({data:globalThis.__overview.updatedRow,error:globalThis.__overview.errors[table]??null})},
             then(resolve,reject){return Promise.resolve({count:globalThis.__overview.counts[table]??0,data:table==='client_interests'?[{segment:'Agro'}]:null,error:globalThis.__overview.errors[table]??null}).then(resolve,reject)}

@@ -1,4 +1,5 @@
 import { AttachmentRequestError, attachmentErrorResponse, authenticateAttachmentRequest } from "@/lib/chat/attachments-server";
+import { fetchPublicUrl } from "@/lib/safe-fetch";
 import { assertDailyLimit, isOwnPublicAsset, loadProjectForCapture, MAX_CAPTURE_BYTES, storeCapture, templateIdOf } from "@/lib/customization/captures-server";
 
 export const runtime = "nodejs";
@@ -17,8 +18,8 @@ function publicHttpsUrl(value: unknown): string | null {
 }
 
 async function download(url: string) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
-  if (!res.ok) return null;
+  const res = await fetchPublicUrl(url, { signal: AbortSignal.timeout(30_000) }).catch(() => null);
+  if (!res?.ok) return null;
   const bytes = new Uint8Array(await res.arrayBuffer());
   return bytes.byteLength > MAX_CAPTURE_BYTES ? null : bytes;
 }
