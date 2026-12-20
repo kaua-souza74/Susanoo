@@ -119,6 +119,26 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (isLoaded) saveLocalTemplateItems(items);
   }, [items, isLoaded]);
 
+  // O carrinho de templates fica neste navegador, então pode guardar algo que a conta já comprou
+  // (compra confirmada com a aba fechada ou feita em outro aparelho). Confere ao carregar e ao abrir.
+  const templateIds = items.filter((item) => item.source === "marketplace_template").map((item) => item.id).join(",");
+  useEffect(() => {
+    if (!isLoaded || !userId || !templateIds) return;
+    let active = true;
+    void supabase
+      .from("marketplace_purchases")
+      .select("template_id")
+      .eq("buyer_id", userId)
+      .eq("status", "completed")
+      .in("template_id", templateIds.split(","))
+      .then(({ data }) => {
+        // Se a consulta falhar, o servidor ainda recusa cobrar de novo.
+        const owned = new Set((data ?? []).map((row: { template_id: string }) => row.template_id));
+        if (active && owned.size) setItems((current) => current.filter((item) => item.source !== "marketplace_template" || !owned.has(item.id)));
+      });
+    return () => { active = false; };
+  }, [isLoaded, userId, templateIds, isCartOpen]);
+
   const addToCart = async (item: CartItem) => {
     setCartError(null);
     const exists = items.some((current) => current.id === item.id && current.source === item.source);
