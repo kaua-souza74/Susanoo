@@ -48,6 +48,10 @@ const nextConfig: NextConfig = {
         typescript: { tsconfigPath: "tsconfig.validation.json" },
       }
     : {}),
+  // Capas do catálogo ficam no Storage público do Supabase.
+  images: {
+    remotePatterns: [{ protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/**" }],
+  },
   async headers() {
     return [
       {
