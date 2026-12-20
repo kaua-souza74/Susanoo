@@ -1153,6 +1153,11 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
                                            Ver demonstração <ExternalLink className="h-3.5 w-3.5 text-foreground/65" />
                                          </a>
                                        )}
+                                       {isTemplateListing && (
+                                         <Link href={`/modelos/${encodeURIComponent(activeProduct.id)}`} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg text-sm font-medium text-foreground/65 transition-colors hover:bg-foreground/5 hover:text-foreground">
+                                           Página do modelo <ArrowUpRight className="h-3.5 w-3.5" />
+                                         </Link>
+                                       )}
                                    </div>
 
                                    {!isGallery && !purchased && (
