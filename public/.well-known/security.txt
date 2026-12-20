@@ -1,0 +1,6 @@
+# Como reportar falhas de segurança da Susanoo
+Contact: https://github.com/kaua-souza74/Susanoo/security/advisories/new
+Expires: 2027-12-20T03:00:00.000Z
+Preferred-Languages: pt, en
+Canonical: https://susanoo.com.br/.well-known/security.txt
+Policy: https://github.com/kaua-souza74/Susanoo/blob/main/SECURITY.md
