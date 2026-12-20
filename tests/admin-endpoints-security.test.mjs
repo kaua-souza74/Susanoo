@@ -46,7 +46,7 @@ registerHooks({
             return {
               auth: {
                 async getUser(token) {
-                  if (token === "valid-token") return { data: { user: globalThis.__currentUser }, error: null };
+                  if (token === "h.eyJhYWwiOiJhYWwyIn0.s") return { data: { user: globalThis.__currentUser }, error: null };
                   return { data: { user: null }, error: new Error("invalid token") };
                 }
               },
@@ -111,7 +111,7 @@ const { GET: getProjects, POST: postProject } = await import("../src/app/api/adm
 const { PATCH: patchProject, DELETE: deleteProject } = await import("../src/app/api/admin/projects/[id]/route.ts");
 const { GET: getTeam } = await import("../src/app/api/admin/team/route.ts");
 
-function createReq(url, method = "GET", token = "valid-token", body = null) {
+function createReq(url, method = "GET", token = "h.eyJhYWwiOiJhYWwyIn0.s", body = null) {
   const headers = { "Content-Type": "application/json" };
   if (token) headers["authorization"] = `Bearer ${token}`;
   const init = { method, headers };
@@ -224,7 +224,7 @@ test("DELETE /api/admin/projects/[id] with invalid UUID returns 400", async () =
 // 7. INPUT VALIDATION: POST WITH EXTRA / UNALLOWED FIELDS
 test("POST /api/admin/projects with unallowed field rejected with 400", async () => {
   globalThis.__currentUser = ADMIN_USER;
-  const req = createReq("http://localhost:3000/api/admin/projects", "POST", "valid-token", {
+  const req = createReq("http://localhost:3000/api/admin/projects", "POST", "h.eyJhYWwiOiJhYWwyIn0.s", {
     name: "Projeto Teste",
     client_id: "c1111111-1111-1111-1111-111111111111",
     malicious_extra_field: "inject"
@@ -237,7 +237,7 @@ test("POST /api/admin/projects with unallowed field rejected with 400", async ()
 test("PATCH /api/admin/projects/[id] with empty body rejected with 400", async () => {
   globalThis.__currentUser = ADMIN_USER;
   const validId = "00000000-0000-0000-0000-000000000001";
-  const req = createReq(`http://localhost:3000/api/admin/projects/${validId}`, "PATCH", "valid-token", {});
+  const req = createReq(`http://localhost:3000/api/admin/projects/${validId}`, "PATCH", "h.eyJhYWwiOiJhYWwyIn0.s", {});
   const res = await patchProject(req, { params: Promise.resolve({ id: validId }) });
   assert.equal(res.status, 400);
 });
@@ -245,7 +245,7 @@ test("PATCH /api/admin/projects/[id] with empty body rejected with 400", async (
 test("PATCH /api/admin/projects/[id] with unallowed field rejected with 400", async () => {
   globalThis.__currentUser = ADMIN_USER;
   const validId = "00000000-0000-0000-0000-000000000001";
-  const req = createReq(`http://localhost:3000/api/admin/projects/${validId}`, "PATCH", "valid-token", {
+  const req = createReq(`http://localhost:3000/api/admin/projects/${validId}`, "PATCH", "h.eyJhYWwiOiJhYWwyIn0.s", {
     client_id: "c1111111-1111-1111-1111-111111111111" // client_id não é permitido em PATCH de projeto
   });
   const res = await patchProject(req, { params: Promise.resolve({ id: validId }) });
@@ -255,7 +255,7 @@ test("PATCH /api/admin/projects/[id] with unallowed field rejected with 400", as
 test("PATCH /api/admin/projects/[id] cannot manually override task-derived progress", async () => {
   globalThis.__currentUser = ADMIN_USER;
   const validId = "00000000-0000-0000-0000-000000000001";
-  const req = createReq(`http://localhost:3000/api/admin/projects/${validId}`, "PATCH", "valid-token", {
+  const req = createReq(`http://localhost:3000/api/admin/projects/${validId}`, "PATCH", "h.eyJhYWwiOiJhYWwyIn0.s", {
     manual_progress: 75
   });
   const res = await patchProject(req, { params: Promise.resolve({ id: validId }) });
@@ -266,7 +266,7 @@ test("PATCH /api/admin/projects/[id] cannot manually override task-derived progr
 test("POST /api/admin/projects with valid fields succeeds with 201", async () => {
   globalThis.__currentUser = ADMIN_USER;
   globalThis.__dbMockState.errors = {};
-  const req = createReq("http://localhost:3000/api/admin/projects", "POST", "valid-token", {
+  const req = createReq("http://localhost:3000/api/admin/projects", "POST", "h.eyJhYWwiOiJhYWwyIn0.s", {
     name: "Projeto Válido",
     client_id: "c1111111-1111-1111-1111-111111111111",
     deploy_url: "exemplo.com.br",
@@ -279,7 +279,7 @@ test("POST /api/admin/projects with valid fields succeeds with 201", async () =>
 test("POST /api/admin/projects rejects a developer id whose profile role is not developer", async () => {
   globalThis.__currentUser = ADMIN_USER;
   globalThis.__dbMockState.errors = {};
-  const req = createReq("http://localhost:3000/api/admin/projects", "POST", "valid-token", {
+  const req = createReq("http://localhost:3000/api/admin/projects", "POST", "h.eyJhYWwiOiJhYWwyIn0.s", {
     name: "Projeto com desenvolvedor inválido",
     client_id: "c1111111-1111-1111-1111-111111111111",
     developer_id: "c1111111-1111-1111-1111-111111111111",
@@ -290,7 +290,7 @@ test("POST /api/admin/projects rejects a developer id whose profile role is not 
 
 test("POST /api/admin/projects refuses gallery publication during creation", async () => {
   globalThis.__currentUser = ADMIN_USER;
-  const req = createReq("http://localhost:3000/api/admin/projects", "POST", "valid-token", {
+  const req = createReq("http://localhost:3000/api/admin/projects", "POST", "h.eyJhYWwiOiJhYWwyIn0.s", {
     name: "Projeto não deve ser publicado ao criar",
     client_id: "c1111111-1111-1111-1111-111111111111",
     show_in_gallery: true,
@@ -302,7 +302,7 @@ test("POST /api/admin/projects refuses gallery publication during creation", asy
 test("POST /api/admin/projects returns 500 on persistence failure without reporting success", async () => {
   globalThis.__currentUser = ADMIN_USER;
   globalThis.__dbMockState.errors = { projects: { code: "XX000", message: "mock database failure" } };
-  const req = createReq("http://localhost:3000/api/admin/projects", "POST", "valid-token", {
+  const req = createReq("http://localhost:3000/api/admin/projects", "POST", "h.eyJhYWwiOiJhYWwyIn0.s", {
     name: "Projeto cujo INSERT falha",
     client_id: "c1111111-1111-1111-1111-111111111111",
   });
@@ -314,7 +314,7 @@ test("POST /api/admin/projects returns 500 on persistence failure without report
 test("PATCH /api/admin/projects/[id] with allowed fields succeeds with 200", async () => {
   globalThis.__currentUser = ADMIN_USER;
   const validId = "00000000-0000-0000-0000-000000000001";
-  const req = createReq(`http://localhost:3000/api/admin/projects/${validId}`, "PATCH", "valid-token", {
+  const req = createReq(`http://localhost:3000/api/admin/projects/${validId}`, "PATCH", "h.eyJhYWwiOiJhYWwyIn0.s", {
     status: "concluido"
   });
   const res = await patchProject(req, { params: Promise.resolve({ id: validId }) });

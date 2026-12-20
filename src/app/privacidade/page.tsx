@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LegalDocument, LegalOperator, LegalPending, LegalSection } from "@/components/legal/LegalDocument";
+import { LEGAL_UPDATED_LABEL } from "@/lib/legal-version";
 
 export const metadata: Metadata = {
   title: "Política de Privacidade | Susanoo",
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPolicyPage() {
   return (
-    <LegalDocument title="Política de Privacidade" summary="Esta minuta explica quais dados a Susanoo precisa tratar para oferecer contas, projetos, conversas e compras no marketplace." updated="19 de dezembro de 2026" path="/privacidade">
+    <LegalDocument title="Política de Privacidade" summary="Esta minuta explica quais dados a Susanoo precisa tratar para oferecer contas, projetos, conversas e compras no marketplace." updated={LEGAL_UPDATED_LABEL} path="/privacidade">
       <LegalSection title="1. Quem é responsável pelos dados">
         <p>Controlador dos dados: <LegalOperator />, responsável pela plataforma Susanoo. Endereço: <LegalPending />. Contato de privacidade: <LegalPending />. Esses dados precisam ser preenchidos e conferidos antes da publicação definitiva.</p>
       </LegalSection>

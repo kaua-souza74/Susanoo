@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalDocument, LegalOperator, LegalPending, LegalSection } from "@/components/legal/LegalDocument";
+import { LEGAL_UPDATED_LABEL } from "@/lib/legal-version";
 
 export const metadata: Metadata = {
   title: "Termos de Serviço | Susanoo",
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalDocument title="Termos de Serviço" summary="Regras gerais para usar a plataforma Susanoo, contratar serviços e acessar o marketplace." updated="19 de dezembro de 2026" path="/termos">
+    <LegalDocument title="Termos de Serviço" summary="Regras gerais para usar a plataforma Susanoo, contratar serviços e acessar o marketplace." updated={LEGAL_UPDATED_LABEL} path="/termos">
       <LegalSection title="1. Responsável e aceitação">
         <p>Estes termos regulam o uso da Susanoo, operada por <LegalOperator />, com endereço <LegalPending /> e contato <LegalPending />. Ao criar conta ou usar uma funcionalidade, a pessoa confirma que leu os termos aplicáveis. O responsável deve confirmar a identidade jurídica e a forma de aceite antes da publicação definitiva.</p>
       </LegalSection>

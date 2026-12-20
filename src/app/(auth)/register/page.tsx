@@ -14,6 +14,7 @@ import {
   LoaderCircle,
   Store,
 } from "lucide-react";
+import { useCaptcha } from "@/components/auth/use-captcha";
 import { supabase } from "@/lib/supabase";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { AuthAlert, GitHubIcon, GoogleIcon, OtpInput, describeAuthError } from "@/components/auth/auth-ui";
@@ -29,6 +30,7 @@ const RESEND_SECONDS = 60;
 function RegisterForm() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { getToken, captcha } = useCaptcha();
   const [role, setRole] = useState<AccountRole>(() => searchParams.get("role") === "developer" ? "developer" : "client");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -89,6 +91,7 @@ function RegisterForm() {
       password,
       options: {
         emailRedirectTo: `${window.location.origin}/welcome`,
+        captchaToken: await getToken(),
         data: {
           full_name: name.trim(),
           role,
@@ -174,7 +177,7 @@ function RegisterForm() {
     const { error } = await supabase.auth.resend({
       type: "signup",
       email: email.trim(),
-      options: { emailRedirectTo: `${window.location.origin}/welcome` },
+      options: { emailRedirectTo: `${window.location.origin}/welcome`, captchaToken: await getToken() },
     });
     setStatus("idle");
 
@@ -398,6 +401,8 @@ function RegisterForm() {
         </motion.button>
       </form>
       )}
+
+      <div className="mt-4 empty:hidden">{captcha}</div>
 
       <p className="mt-5 text-center text-sm text-white/40">
         Já tem uma conta? <Link href="/login" className="font-bold text-white hover:text-violet-300 hover:underline">Entrar</Link>

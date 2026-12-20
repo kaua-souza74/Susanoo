@@ -16,6 +16,7 @@ import {
   markCardAttemptRejected,
   pollCardAttemptStatus,
 } from "@/lib/mercadopago/card-attempt";
+import { LEGAL_VERSION } from "@/lib/legal-version";
 import type { ServiceId } from "@/lib/mercadopago/services";
 import type {
   BrickPaymentResponse,
@@ -185,7 +186,7 @@ export function MercadoPagoCardBrick({
           },
           body: JSON.stringify({
             serviceId,
-            ...(cartItemsRef.current ? { cartItems: cartItemsRef.current } : {}),
+            ...(cartItemsRef.current ? { cartItems: cartItemsRef.current, termsVersion: LEGAL_VERSION } : {}),
             checkoutSessionId,
             deviceSessionId:
               deviceSessionIdRef.current ?? readMercadoPagoDeviceSessionId(),
