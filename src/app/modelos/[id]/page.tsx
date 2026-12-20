@@ -76,7 +76,7 @@ export default async function TemplatePage({ params }: Props) {
             )}
             {template.description && <p className="mt-6 whitespace-pre-line text-sm leading-relaxed text-foreground/75">{template.description}</p>}
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/marketplace" className="inline-flex h-11 items-center gap-2 rounded-xl bg-foreground px-5 text-sm font-medium text-background transition-opacity hover:opacity-90">
+              <Link href={`/marketplace?productId=${encodeURIComponent(template.id)}`} className="inline-flex h-11 items-center gap-2 rounded-xl bg-foreground px-5 text-sm font-medium text-background transition-opacity hover:opacity-90">
                 <ShoppingCart className="h-4 w-4" aria-hidden="true" /> Comprar no Marketplace
               </Link>
               {template.demoUrl && (

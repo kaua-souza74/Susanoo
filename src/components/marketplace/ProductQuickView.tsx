@@ -124,6 +124,9 @@ export function ProductQuickView({ target, onClose }: { target: QuickViewTarget 
                     {target.source === "marketplace_template" ? (
                       <Link href={`/marketplace?productId=${encodeURIComponent(detail.id)}`} className="flex h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-medium text-foreground/60 hover:bg-foreground/5 hover:text-foreground">Abrir no marketplace <ArrowUpRight className="h-4 w-4" /></Link>
                     ) : null}
+                    {target.source === "marketplace_template" ? (
+                      <Link href={`/modelos/${encodeURIComponent(detail.id)}`} className="flex h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-medium text-foreground/60 hover:bg-foreground/5 hover:text-foreground">Página do modelo <ArrowUpRight className="h-4 w-4" /></Link>
+                    ) : null}
                   </div>
                 </div>
               </div>
