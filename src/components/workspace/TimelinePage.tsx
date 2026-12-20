@@ -7,6 +7,7 @@ import { ArrowRight, ArrowUpRight, Check, ChevronDown, FolderKanban, LoaderCircl
 import { supabase } from "@/lib/supabase";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { isProjectCancelled } from "@/lib/project-stage";
+import { AiSummaryCard } from "@/components/AiSummaryCard";
 import { PROCESS_STAGES, SupportCard, formatBRL, formatDate, stageIndexFor } from "@/components/workspace/ProjectAside";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getProfileWorkspaceRole } from "@/lib/commerce/account-role";
@@ -389,6 +390,8 @@ function IntegratedTimelineContent() {
             )}
           </div>
         </header>
+
+        {canManage && selectedProject && <div className="mt-5"><AiSummaryCard key={selectedProject.id} target={{ project: selectedProject.id }} asDeveloper /></div>}
 
         {cancelled && (
           <p role="status" className="mt-6 rounded-xl border border-red-500/25 bg-red-500/[0.05] p-4 text-sm text-foreground/75">
