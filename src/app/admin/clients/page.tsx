@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { ArrowUpRight, Calendar, Check, Clock, Copy, ExternalLink, FolderKanban, Mail, MessageSquareText, RefreshCw, Search, UserPlus, Users, X } from "lucide-react";
+import { AiSummaryCard } from "@/components/AiSummaryCard";
 import { PageSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { CountUp, SpotlightCard } from "@/components/dev-home/effects";
 import { BarChart, type Point } from "@/components/dev-home/charts";
@@ -293,6 +294,7 @@ export default function AdminClients() {
                                 <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/[0.07]"><motion.div className="h-full rounded-full bg-accent" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.8 }} /></div>
                                 <span className="text-xs tabular-nums text-foreground/60">{p.task_progress?.hasTasks ? `${p.task_progress.completedTasks}/${p.task_progress.totalTasks} tarefas` : "Sem tarefas"}</span>
                               </div>
+                              <div className="mt-3"><AiSummaryCard target={{ project: p.id }} /></div>
                               <div className="mt-3 flex gap-2">
                                 <Link href={`/admin/timeline?project=${p.id}`} className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border px-2.5 py-1.5 text-xs text-foreground/75 hover:bg-foreground/[0.05]"><Clock className="h-3.5 w-3.5" /> Cronograma</Link>
                                 {url && <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border px-2.5 py-1.5 text-xs text-foreground/75 hover:bg-foreground/[0.05]"><ExternalLink className="h-3.5 w-3.5" /> Ver site</a>}
