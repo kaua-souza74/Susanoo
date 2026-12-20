@@ -25,7 +25,7 @@ registerHooks({
       source: `export function createClient(url,key) {
         if(key==='synthetic-private')globalThis.__overview.serviceCalls++;
         return {
-          auth:{async getUser(token){return {data:{user:token==='admin'?{id:'synthetic-admin',app_metadata:{is_admin:true}}:token==='forged'?{id:'synthetic-client',user_metadata:{is_admin:true,role:'admin'}}:token==='client'?{id:'synthetic-client'}:null},error:null}}},
+          auth:{async getUser(token){return {data:{user:token==='h.eyJhYWwiOiJhYWwyIn0.s'?{id:'synthetic-admin',app_metadata:{is_admin:true}}:token==='forged'?{id:'synthetic-client',user_metadata:{is_admin:true,role:'admin'}}:token==='client'?{id:'synthetic-client'}:null},error:null}}},
           from(table){const chain={
             select(columns){globalThis.__overview.lastSelection=columns;return chain},eq(){return chain},or(){return chain},order(){return chain},
             update(payload){globalThis.__overview.lastUpdate=payload;return chain},
@@ -58,7 +58,7 @@ for (const token of [null, "client", "forged", "invalid"]) {
   });
 }
 test("trusted admin receives statistics through the authorized server path", async () => {
-  const response = await GET(request("admin"));
+  const response = await GET(request("h.eyJhYWwiOiJhYWwyIn0.s"));
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   const body = await response.json();
@@ -68,29 +68,29 @@ test("trusted admin receives statistics through the authorized server path", asy
 });
 test("only an absent optional survey relation is tolerated", async () => {
   globalThis.__overview.errors.client_interests = { code: "PGRST205", message: "public.client_interests not found" };
-  const response = await GET(request("admin"));
+  const response = await GET(request("h.eyJhYWwiOiJhYWwyIn0.s"));
   assert.equal(response.status, 200);
   assert.equal((await response.json()).interestsAvailable, false);
 });
 for (const error of [{ code: "42501", message: "permission denied" }, { code: "PGRST205", message: "another relation not found" }]) {
   test(`survey failure ${error.code}/${error.message} remains an error`, async () => {
     globalThis.__overview.errors.client_interests = error;
-    assert.equal((await GET(request("admin"))).status, 500);
+    assert.equal((await GET(request("h.eyJhYWwiOiJhYWwyIn0.s"))).status, 500);
   });
 }
 test("core query errors do not become successful zero counts", async () => {
   globalThis.__overview.errors.projects = { code: "42501", message: "permission denied" };
-  const response = await GET(request("admin"));
+  const response = await GET(request("h.eyJhYWwiOiJhYWwyIn0.s"));
   assert.equal(response.status, 500);
   assert.equal("stats" in await response.json(), false);
 });
 
 const id = "fa900000-0000-4000-8000-000000000001";
 const patch = body => new NextRequest("http://localhost/api/admin/requests", {
-  method: "PATCH", headers: { authorization: "Bearer admin", "content-type": "application/json" }, body: JSON.stringify(body),
+  method: "PATCH", headers: { authorization: "Bearer h.eyJhYWwiOiJhYWwyIn0.s", "content-type": "application/json" }, body: JSON.stringify(body),
 });
 test("admin request listing uses explicit client and developer foreign keys", async () => {
-  assert.equal((await getRequests(request("admin"))).status, 200);
+  assert.equal((await getRequests(request("h.eyJhYWwiOiJhYWwyIn0.s"))).status, 200);
   assert.match(globalThis.__overview.lastSelection, /profiles!custom_site_requests_client_profile_fkey/);
   assert.match(globalThis.__overview.lastSelection, /profiles!custom_site_requests_preferred_developer_id_fkey/);
 });

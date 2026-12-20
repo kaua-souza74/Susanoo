@@ -7,6 +7,7 @@ import type { User } from "@supabase/supabase-js";
 import { ArrowLeft, BriefcaseBusiness, Eye, EyeOff, KeyRound, Mail, Store } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { takePostAuthPath } from "@/lib/post-auth";
+import { useCaptcha } from "@/components/auth/use-captcha";
 import { supabase } from "@/lib/supabase";
 import { isUserAdmin } from "@/lib/admin/access";
 import { getMarketplaceRoleDestination } from "@/lib/commerce/marketplace-route";
@@ -33,6 +34,7 @@ const RESEND_SECONDS = 60;
 function LoginForm() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { getToken, captcha } = useCaptcha();
   const role: LoginRole = searchParams.get("role") === "developer" ? "developer" : "client";
 
   const [method, setMethod] = useState<LoginMethod>("password");
@@ -103,7 +105,7 @@ function LoginForm() {
     event.preventDefault();
     resetFeedback();
     setStatus("loading");
-    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password, options: { captchaToken: await getToken() } });
     if (error) {
       setErrorMessage(describeAuthError(error.message, "E-mail ou senha incorretos."));
       setStatus("idle");
@@ -118,7 +120,7 @@ function LoginForm() {
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
       // Só entra quem já tem conta; cadastro continua pela tela de registro.
-      options: { shouldCreateUser: false },
+      options: { shouldCreateUser: false, captchaToken: await getToken() },
     });
     setStatus("idle");
     if (error) {
@@ -298,6 +300,8 @@ function LoginForm() {
           </motion.form>
         )}
       </AnimatePresence>
+
+      <div className="mt-4 empty:hidden">{captcha}</div>
 
       <div className="mt-7 space-y-2 text-center text-sm text-white/40">
         <p>Ainda não tem uma conta? <Link href={`/register?role=${role}`} className="font-bold text-white hover:text-violet-300 hover:underline">Criar conta</Link></p>

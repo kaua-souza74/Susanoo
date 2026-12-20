@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { ArrowLeft, MailCheck } from "lucide-react";
+import { useCaptcha } from "@/components/auth/use-captcha";
 import { supabase } from "@/lib/supabase";
 import { AuthAlert, AuthSubmitButton, OtpInput, authInputClass, authLabelClass, describeAuthError, type SubmitState } from "@/components/auth/auth-ui";
 
@@ -29,11 +30,14 @@ function ForgotPasswordForm() {
     return () => window.clearTimeout(timer);
   }, [resendIn]);
 
+  const { getToken, captcha } = useCaptcha();
+
   const sendEmail = async () => {
     setError(null);
     setStatus("loading");
     const { error: sendError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: `${window.location.origin}/reset-password`,
+      captchaToken: await getToken(),
     });
     setStatus("idle");
     // Mantém a mensagem neutra para não revelar se existe uma conta, mas não esconde falhas reais de envio.
@@ -119,6 +123,7 @@ function ForgotPasswordForm() {
             successLabel="Código confirmado"
           />
         </div>
+        <div className="empty:hidden">{captcha}</div>
       </form>
     </motion.div>
   );

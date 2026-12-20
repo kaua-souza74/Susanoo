@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { isUserAdmin } from "@/lib/admin/access";
+import { hasSecondFactor } from "@/lib/admin/mfa";
 import { validateChatAttachmentBytes } from "@/lib/chat/attachment-validation.mjs";
 import { CHAT_ATTACHMENT_BUCKET } from "./attachments-constants";
 
@@ -29,6 +30,8 @@ export async function authenticateAttachmentRequest(request: Request): Promise<{
   const { data, error } = await auth.auth.getUser(token);
   if (error || !data.user) throw new AttachmentRequestError("Sessão inválida.", 401);
   if (data.user.is_anonymous) throw new AttachmentRequestError("Uma conta autenticada é necessária.", 401);
+  // Contas de admin enxergam tudo por estas rotas: só valem com a verificação em duas etapas.
+  if (isUserAdmin(data.user) && !hasSecondFactor(token)) throw new AttachmentRequestError("Confirme a verificação em duas etapas no painel administrativo.", 403);
   return { user: data.user, token, service: getAttachmentServiceClient() };
 }
 

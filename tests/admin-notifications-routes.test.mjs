@@ -86,7 +86,7 @@ registerHooks({
             }
             return { auth: { async getUser(token) {
               const users = {
-                "admin-token": { id: "f981bed8-1965-478b-84d1-c7de041731dc", app_metadata: { is_admin: true } },
+                "h.eyJhYWwiOiJhYWwyIn0.s": { id: "f981bed8-1965-478b-84d1-c7de041731dc", app_metadata: { is_admin: true } },
                 "client-token": { id: "c1111111-1111-1111-1111-111111111111", user_metadata: { role: "client" } },
                 "developer-token": { id: "d2222222-2222-2222-2222-222222222222", user_metadata: { role: "developer" } },
               };
@@ -109,7 +109,7 @@ const { NextRequest } = await import("next/server.js");
 const { GET, POST } = await import("../src/app/api/admin/notifications/route.ts");
 const { PATCH, DELETE } = await import("../src/app/api/admin/notifications/[id]/route.ts");
 
-function request(url, method = "GET", token = "admin-token", body) {
+function request(url, method = "GET", token = "h.eyJhYWwiOiJhYWwyIn0.s", body) {
   const headers = { "Content-Type": "application/json", origin: new URL(url).origin };
   if (token) headers.authorization = `Bearer ${token}`;
   return new NextRequest(url, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -164,7 +164,7 @@ test("admin GET returns allowlisted notification fields only", async () => {
 });
 
 test("admin POST creates a broadcast with server-owned values", async () => {
-  const response = await POST(request("http://localhost:3000/api/admin/notifications", "POST", "admin-token", {
+  const response = await POST(request("http://localhost:3000/api/admin/notifications", "POST", "h.eyJhYWwiOiJhYWwyIn0.s", {
     title: "Deploy concluído",
     content: "O deploy foi concluído.",
     type: "success",
@@ -178,7 +178,7 @@ test("admin POST creates a broadcast with server-owned values", async () => {
 
 test("admin POST rejects mass-assignment and unknown fields", async () => {
   for (const extra of [{ user_id: "c1111111-1111-1111-1111-111111111111" }, { id: notificationId }, { created_at: "now" }, { read: true }]) {
-    const response = await POST(request("http://localhost:3000/api/admin/notifications", "POST", "admin-token", {
+    const response = await POST(request("http://localhost:3000/api/admin/notifications", "POST", "h.eyJhYWwiOiJhYWwyIn0.s", {
       title: "Blocked",
       content: "No mass assignment",
       ...extra,
@@ -188,13 +188,13 @@ test("admin POST rejects mass-assignment and unknown fields", async () => {
 });
 
 test("admin PATCH only permits read=true and rejects mass assignment", async () => {
-  const ok = await PATCH(request(`http://localhost:3000/api/admin/notifications/${notificationId}`, "PATCH", "admin-token", { read: true }), context(notificationId));
+  const ok = await PATCH(request(`http://localhost:3000/api/admin/notifications/${notificationId}`, "PATCH", "h.eyJhYWwiOiJhYWwyIn0.s", { read: true }), context(notificationId));
   assert.equal(ok.status, 200);
   assert.equal(globalThis.__notificationRows[0].read, true);
 
-  const massAssignment = await PATCH(request(`http://localhost:3000/api/admin/notifications/${notificationId}`, "PATCH", "admin-token", { read: true, user_id: null }), context(notificationId));
+  const massAssignment = await PATCH(request(`http://localhost:3000/api/admin/notifications/${notificationId}`, "PATCH", "h.eyJhYWwiOiJhYWwyIn0.s", { read: true, user_id: null }), context(notificationId));
   assert.equal(massAssignment.status, 400);
-  const unsupportedValue = await PATCH(request(`http://localhost:3000/api/admin/notifications/${notificationId}`, "PATCH", "admin-token", { read: false }), context(notificationId));
+  const unsupportedValue = await PATCH(request(`http://localhost:3000/api/admin/notifications/${notificationId}`, "PATCH", "h.eyJhYWwiOiJhYWwyIn0.s", { read: false }), context(notificationId));
   assert.equal(unsupportedValue.status, 400);
 });
 
@@ -206,12 +206,12 @@ test("admin DELETE removes a notification", async () => {
 });
 
 test("mutation routes reject cross-origin admin requests before service client creation", async () => {
-  const postReq = request("http://localhost:3000/api/admin/notifications", "POST", "admin-token", {
+  const postReq = request("http://localhost:3000/api/admin/notifications", "POST", "h.eyJhYWwiOiJhYWwyIn0.s", {
     title: "Blocked origin",
     content: "Must not execute",
   });
   postReq.headers.set("origin", "https://attacker.invalid");
-  const patchReq = request(`http://localhost:3000/api/admin/notifications/${notificationId}`, "PATCH", "admin-token", { read: true });
+  const patchReq = request(`http://localhost:3000/api/admin/notifications/${notificationId}`, "PATCH", "h.eyJhYWwiOiJhYWwyIn0.s", { read: true });
   patchReq.headers.set("origin", "https://attacker.invalid");
   const deleteReq = request(`http://localhost:3000/api/admin/notifications/${notificationId}`, "DELETE");
   deleteReq.headers.set("origin", "https://attacker.invalid");
@@ -223,7 +223,7 @@ test("mutation routes reject cross-origin admin requests before service client c
 });
 
 test("invalid UUID is rejected on PATCH and DELETE", async () => {
-  const patch = await PATCH(request("http://localhost:3000/api/admin/notifications/nope", "PATCH", "admin-token", { read: true }), context("nope"));
+  const patch = await PATCH(request("http://localhost:3000/api/admin/notifications/nope", "PATCH", "h.eyJhYWwiOiJhYWwyIn0.s", { read: true }), context("nope"));
   const remove = await DELETE(request("http://localhost:3000/api/admin/notifications/nope", "DELETE"), context("nope"));
   assert.equal(patch.status, 400);
   assert.equal(remove.status, 400);

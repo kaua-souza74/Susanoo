@@ -33,6 +33,7 @@ import {
   savePaymentOrderItems,
   type CheckoutCharge,
 } from "@/lib/mercadopago/marketplace-cart";
+import { assertTermsAccepted, recordTermsAcceptance } from "@/lib/mercadopago/terms-acceptance";
 import { prepareProviderCharge, releaseRefusedCharge } from "@/lib/mercadopago/checkout-guard";
 import type { PixOrderResponse } from "@/lib/mercadopago/types";
 import { rejectPaymentInReadOnlyDevelopment } from "@/lib/mercadopago/development-guard";
@@ -92,6 +93,7 @@ export async function POST(request: Request) {
       body.cartItems,
       payer.userId,
     );
+    if (charge.cart) assertTermsAccepted(body.termsVersion);
   } catch (error: unknown) {
     if (error instanceof MarketplaceCartError) {
       return errorResponse(error.message, error.status);
@@ -124,6 +126,7 @@ export async function POST(request: Request) {
     if (charge.cart && !(await savePaymentOrderItems(paymentOrder.id, charge.cart))) {
       return errorResponse("O carrinho mudou desde o início do pagamento. Atualize a página.", 409);
     }
+    if (charge.cart) await recordTermsAcceptance(paymentOrder.id);
 
     if (paymentOrder.providerOrderId) {
       const snapshot = await getProviderOrderSnapshot(

@@ -39,20 +39,9 @@ O comando `npm install` instalará automaticamente tudo o que é necessário. As
 ---
 
 ## 🗄️ Estrutura do Banco de Dados
-O Susanoo utiliza o Supabase para toda a lógica de dados e tempo real. Siga a ordem de execução dos scripts no **SQL Editor**:
+O Susanoo usa o Supabase. As mudanças de banco ficam em `supabase/migrations/`, em ordem de data.
 
-1. **`tabelas_teams.sql`**: Configura o sistema de chat de equipe e autenticação base.
-2. **`tabelas_adicionais.sql`**: 
-   - Cria o sistema de Kanban (`tasks`).
-   - Configura a Timeline do projeto.
-   - **Crucial**: Cria o bucket `project_files` no Storage para hospedagem de HTML/CSS.
-   - Ativa as Triggers de criação automática de perfil para novos usuários.
-
-### ⚠️ Comando Manual Obrigatório
-Após executar os scripts, rode este comando para ativar o controle de progresso manual no Admin:
-```sql
-ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS manual_progress INTEGER DEFAULT 0;
-```
+Os scripts em `supabase/legacy/` são histórico: **não os execute**, porque vários reabrem permissões que já foram fechadas.
 
 ---
 

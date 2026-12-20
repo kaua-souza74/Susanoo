@@ -26,7 +26,7 @@ registerHooks({
       export function createClient(_url,key) {
         const s=globalThis.__adminFunctional;
         if(key==='synthetic-service')s.privileged++;
-        return {auth:{async getUser(token){return {data:{user: token==='admin'?{id:'11111111-1111-4111-8111-111111111111',app_metadata:{is_admin:true}}:token==='forged'?{id:'${developer}',user_metadata:{is_admin:true}}:null},error:null}}},
+        return {auth:{async getUser(token){return {data:{user: token==='h.eyJhYWwiOiJhYWwyIn0.s'?{id:'11111111-1111-4111-8111-111111111111',app_metadata:{is_admin:true}}:token==='forged'?{id:'${developer}',user_metadata:{is_admin:true}}:null},error:null}}},
           from(table){const q={filters:[],changes:null,
             select(columns){s.selections.push([table,columns]);return this},eq(k,v){this.filters.push([k,v]);return this},order(){return this},
             upsert(value){this.changes=value;return this},update(value){this.changes=value;return this},
@@ -48,7 +48,7 @@ const { GET:chats }=await import("../src/app/api/admin/chat/route.ts");
 const { GET:status,POST:grant,DELETE:revoke }=await import("../src/app/api/admin/marketplace/sellers/[id]/route.ts");
 const { GET:files }=await import("../src/app/api/admin/projects/[id]/files/route.ts");
 const ctx=id=>({params:Promise.resolve({id})});
-function req(url,token="admin",method="GET",origin="http://localhost:3000") {
+function req(url,token="h.eyJhYWwiOiJhYWwyIn0.s",method="GET",origin="http://localhost:3000") {
   return new NextRequest(`http://localhost:3000${url}`,{method,headers:{...(token?{authorization:`Bearer ${token}`} : {}),origin}});
 }
 beforeEach(()=>{
@@ -73,21 +73,21 @@ test("trusted administrator lists chats; backend failure remains an explicit fai
 test("seller authority requires a manual admin grant; foreign origin and client profiles cannot grant",async()=>{
   const url=`/api/admin/marketplace/sellers/${developer}`;
   assert.equal((await (await status(req(url),ctx(developer))).json()).authorized,false);
-  assert.equal((await grant(req(url,"admin","POST","https://foreign.invalid"),ctx(developer))).status,403);
+  assert.equal((await grant(req(url,"h.eyJhYWwiOiJhYWwyIn0.s","POST","https://foreign.invalid"),ctx(developer))).status,403);
   assert.equal(globalThis.__adminFunctional.writes.length,0);
-  assert.equal((await grant(req(url,"admin","POST"),ctx(developer))).status,200);
+  assert.equal((await grant(req(url,"h.eyJhYWwiOiJhYWwyIn0.s","POST"),ctx(developer))).status,200);
   const write=globalThis.__adminFunctional.writes[0][1];
   assert.equal(write.user_id,developer);assert.equal(write.active,true);
   assert.equal(write.granted_by,"11111111-1111-4111-8111-111111111111");
-  assert.equal((await revoke(req(url,"admin","DELETE"),ctx(developer))).status,200);
+  assert.equal((await revoke(req(url,"h.eyJhYWwiOiJhYWwyIn0.s","DELETE"),ctx(developer))).status,200);
   assert.equal(globalThis.__adminFunctional.writes[1][1].active,false);
   globalThis.__adminFunctional.tables.profiles[0].role="client";
-  assert.equal((await grant(req(url,"admin","POST"),ctx(developer))).status,409);
+  assert.equal((await grant(req(url,"h.eyJhYWwiOiJhYWwyIn0.s","POST"),ctx(developer))).status,409);
 });
 test("missing seller authorization schema cannot masquerade as a successful grant or status",async()=>{
   globalThis.__adminFunctional.fail="marketplace_seller_authorizations";
   assert.equal((await status(req('/api/admin/marketplace/sellers/x'),ctx(developer))).status,503);
-  assert.equal((await grant(req('/api/admin/marketplace/sellers/x',"admin","POST"),ctx(developer))).status,500);
+  assert.equal((await grant(req('/api/admin/marketplace/sellers/x',"h.eyJhYWwiOiJhYWwyIn0.s","POST"),ctx(developer))).status,500);
 });
 test("source listing preserves legacy files and prefers private replacements without changing storage",async()=>{
   const response=await files(req(`/api/admin/projects/${project}/files`),ctx(project));

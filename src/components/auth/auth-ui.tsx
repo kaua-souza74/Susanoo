@@ -178,6 +178,7 @@ export function describeAuthError(message: string | undefined, fallback: string)
   if (text.includes("expired") || (text.includes("invalid") && text.includes("token"))) {
     return "Código inválido ou expirado. Peça um novo código.";
   }
+  if (text.includes("captcha")) return "Não conseguimos confirmar que você não é um robô. Recarregue a página e tente de novo.";
   if (text.includes("signups not allowed") || text.includes("user not found")) {
     return "Não encontramos uma conta com este e-mail.";
   }

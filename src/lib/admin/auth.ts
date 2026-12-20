@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { isUserAdmin } from "./access";
+import { hasSecondFactor } from "./mfa";
 
 export const ADMIN_SESSION_COOKIE = "susanoo-admin-session";
 export async function getAuthenticatedAdminUserId(token: string | undefined): Promise<string | null> {
@@ -13,7 +14,7 @@ export async function getAuthenticatedAdminUserId(token: string | undefined): Pr
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
     const { data, error } = await client.auth.getUser(token);
-    if (error || !data.user || !isUserAdmin(data.user)) return null;
+    if (error || !data.user || !isUserAdmin(data.user) || !hasSecondFactor(token)) return null;
     return data.user.id;
   } catch { return null; }
 }

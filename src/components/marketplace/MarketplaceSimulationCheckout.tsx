@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Barcode, Check, Copy, CreditCard, ExternalLink, Loader2, Lock, MessageSquareText, PenLine, QrCode, RotateCcw, ShieldCheck, ShoppingBag, Trash2 } from "lucide-react";
 import { MercadoPagoCardBrick } from "@/components/checkout/MercadoPagoCardBrick";
+import { LEGAL_VERSION } from "@/lib/legal-version";
 import type { PixOrderResponse } from "@/lib/mercadopago/types";
 import { useCart } from "@/components/CartContext";
 import { supabase } from "@/lib/supabase";
@@ -54,6 +55,7 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
   const [pixDeadline, setPixDeadline] = useState<number | null>(null);
   const [pixExpired, setPixExpired] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [catalog, setCatalog] = useState<SimulationItem[] | null>(null);
   const [checking, setChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -109,6 +111,7 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
           paymentMethod: "pix",
           checkoutSessionId: checkoutSessionFor(sessionScope),
           cartItems: cartIds,
+          termsVersion: LEGAL_VERSION,
         }),
       });
       const result = await response.json().catch(() => null);
@@ -118,6 +121,7 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
         const createdAt = rememberPendingPix(result.orderId, sessionScope);
         setPixDeadline(createdAt + PIX_WINDOW_MS);
       }
+      else resetCheckoutSession(sessionScope);
       if (result.status === "approved") finishReal();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Não foi possível gerar o Pix.");
@@ -192,6 +196,13 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
     setPixDeadline(null);
     setPixExpired(false);
     setError(null);
+  };
+
+  // Pix cancelado, recusado ou vencido não está mais "aguardando": o próximo é uma cobrança nova.
+  const pixFailed = Boolean(pixOrder) && (pixExpired || (pixOrder!.status !== "pending" && pixOrder!.status !== "approved"));
+  const retryPix = () => {
+    startNewPix();
+    if (acceptedTerms) void createPix();
   };
 
   // Acompanha o Pix até o Mercado Pago confirmar (o webhook também libera a compra).
@@ -350,15 +361,17 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
                       </p>
                     </div>
 
+                    {real && (!pixOrder || pixFailed) && <TermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} />}
+
                     {real && method === "pix" && pixOrder && (
-                      <PixPanel order={pixOrder} copied={copied} onCopy={() => void copyPix()} amount={money(chargeCents)} deadline={pixDeadline} expired={pixExpired} onRetry={startNewPix} />
+                      <PixPanel order={pixOrder} copied={copied} onCopy={() => void copyPix()} amount={money(chargeCents)} deadline={pixDeadline} expired={pixExpired} onRetry={retryPix} />
                     )}
                     {real && method === "card" && payment && chargeCents < CARD_MIN_AMOUNT_IN_CENTS && (
                       <p role="status" className="mt-4 rounded-2xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3 text-[13px] text-amber-200/90">
                         O cartão aceita compras a partir de {money(CARD_MIN_AMOUNT_IN_CENTS)}. Para este valor, pague com Pix.
                       </p>
                     )}
-                    {real && method === "card" && payment && chargeCents >= CARD_MIN_AMOUNT_IN_CENTS && (
+                    {real && method === "card" && payment && chargeCents >= CARD_MIN_AMOUNT_IN_CENTS && acceptedTerms && (
                       <div className="mt-4">
                         <MercadoPagoCardBrick
                           compact
@@ -485,11 +498,11 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
                         {!checking && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />}
                       </button>
                     ) : real && method === "card" ? (
-                      <p className="flex items-center justify-center gap-2 text-center text-[13px] text-foreground/70"><CreditCard className="h-4 w-4" /> Preencha o cartão e toque em Pagar.</p>
+                      <p className="flex items-center justify-center gap-2 text-center text-[13px] text-foreground/70"><CreditCard className="h-4 w-4" /> {acceptedTerms ? "Preencha o cartão e toque em Pagar." : "Aceite os termos para abrir o cartão."}</p>
                     ) : real ? (
-                      <button type="button" disabled={submitting || !canContinue || Boolean(pixOrder)} onClick={() => void createPix()} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-sm font-semibold text-background transition-[opacity,transform] hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40">
-                        {submitting || pixOrder ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4" />}
-                        {submitting ? "Gerando Pix…" : pixOrder ? "Aguardando pagamento…" : `Gerar Pix de ${money(chargeCents)}`}
+                      <button type="button" disabled={submitting || !canContinue || !acceptedTerms || (Boolean(pixOrder) && !pixFailed)} onClick={() => { if (pixFailed) retryPix(); else void createPix(); }} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-sm font-semibold text-background transition-[opacity,transform] hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40">
+                        {submitting || (pixOrder && !pixFailed) ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4" />}
+                        {submitting ? "Gerando Pix…" : pixFailed ? "Gerar novo Pix" : pixOrder ? "Aguardando pagamento…" : `Gerar Pix de ${money(chargeCents)}`}
                       </button>
                     ) : (
                       <button type="button" disabled={submitting || !canContinue} onClick={() => void confirm()} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-sm font-semibold text-background transition-[opacity,transform] hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40">
@@ -513,6 +526,19 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
       </div>
     </main>
     </MotionConfig>
+  );
+}
+
+function TermsCheckbox({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  const link = "font-medium text-foreground underline underline-offset-2";
+  return (
+    <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-surface-border bg-surface p-4 text-[13px] leading-relaxed text-foreground/75 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="peer sr-only" />
+      <span aria-hidden="true" className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-foreground/40 text-transparent transition-colors peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background"><Check className="h-3.5 w-3.5" /></span>
+      <span>
+        Li e aceito os <Link href="/termos" target="_blank" className={link}>Termos de Serviço</Link> e a <Link href="/privacidade" target="_blank" className={link}>Política de Privacidade</Link>.
+      </span>
+    </label>
   );
 }
 
@@ -622,7 +648,7 @@ function checkoutSessionFor(scope: string): string {
 }
 
 function PixPanel({ order, copied, onCopy, amount, deadline, expired, onRetry }: { order: PixOrderResponse; copied: boolean; onCopy: () => void; amount: string; deadline: number | null; expired: boolean; onRetry: () => void }) {
-  const failed = expired || order.status === "rejected" || order.status === "cancelled";
+  const failed = expired || (order.status !== "pending" && order.status !== "approved");
   const remaining = useCountdown(failed ? null : deadline);
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }} className="mt-4 rounded-2xl border border-surface-border bg-surface p-5 sm:p-6">

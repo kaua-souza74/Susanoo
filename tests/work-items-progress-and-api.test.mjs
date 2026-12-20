@@ -69,7 +69,7 @@ registerHooks({
         }
         export function createClient(_url, key) {
           if (key === "public-test-key") return { auth: { async getUser(token) {
-            if (token === "admin-token") return { data: { user: { id: ${JSON.stringify(adminId)}, app_metadata: { is_admin: true } } }, error: null };
+            if (token === "h.eyJhYWwiOiJhYWwyIn0.s") return { data: { user: { id: ${JSON.stringify(adminId)}, app_metadata: { is_admin: true } } }, error: null };
             if (token === "client-token") return { data: { user: { id: "55555555-5555-4555-8555-555555555555", user_metadata: { is_admin: true, role: "admin" } } }, error: null };
             return { data: { user: null }, error: new Error("invalid") };
           } } };
@@ -99,7 +99,7 @@ function resetDb() {
   };
 }
 
-function request(url, method = "GET", token = "admin-token", body) {
+function request(url, method = "GET", token = "h.eyJhYWwiOiJhYWwyIn0.s", body) {
   const headers = { "Content-Type": "application/json" };
   if (token) headers.authorization = `Bearer ${token}`;
   return new NextRequest(`http://localhost${url}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -158,31 +158,31 @@ test("admin work-item API denies missing and user-declared admin authority", asy
 
 test("admin task and timeline operations validate project membership and payload", async () => {
   resetDb();
-  const noProject = await POST(request("/api/admin/work-items", "POST", "admin-token", { kind: "tasks", title: "Orphan", project_id: "99999999-9999-4999-8999-999999999999" }));
+  const noProject = await POST(request("/api/admin/work-items", "POST", "h.eyJhYWwiOiJhYWwyIn0.s", { kind: "tasks", title: "Orphan", project_id: "99999999-9999-4999-8999-999999999999" }));
   assert.equal(noProject.status, 404);
   assert.equal(globalThis.__workItems.tables.tasks.length, 0);
 
-  const createdTask = await POST(request("/api/admin/work-items", "POST", "admin-token", { kind: "tasks", title: "Entrega", project_id: projectId }));
+  const createdTask = await POST(request("/api/admin/work-items", "POST", "h.eyJhYWwiOiJhYWwyIn0.s", { kind: "tasks", title: "Entrega", project_id: projectId }));
   assert.equal(createdTask.status, 201);
   const createdTaskBody = await createdTask.json();
   assert.equal(createdTaskBody.item.status, "todo");
   assert.equal(createdTaskBody.item.project_id, projectId);
 
-  const invalidStatus = await PATCH(request("/api/admin/work-items", "PATCH", "admin-token", { kind: "tasks", id: createdTaskBody.item.id, changes: { status: "approved" } }));
+  const invalidStatus = await PATCH(request("/api/admin/work-items", "PATCH", "h.eyJhYWwiOiJhYWwyIn0.s", { kind: "tasks", id: createdTaskBody.item.id, changes: { status: "approved" } }));
   assert.equal(invalidStatus.status, 400);
   assert.equal(globalThis.__workItems.tables.tasks[0].status, "todo");
 
-  const updated = await PATCH(request("/api/admin/work-items", "PATCH", "admin-token", { kind: "tasks", id: createdTaskBody.item.id, changes: { status: "done" } }));
+  const updated = await PATCH(request("/api/admin/work-items", "PATCH", "h.eyJhYWwiOiJhYWwyIn0.s", { kind: "tasks", id: createdTaskBody.item.id, changes: { status: "done" } }));
   assert.equal(updated.status, 200);
   assert.equal((await updated.json()).item.status, "done");
 
-  const timeline = await POST(request("/api/admin/work-items", "POST", "admin-token", { kind: "timeline_steps", project_id: projectId, title: "Planejamento", status: "upcoming" }));
+  const timeline = await POST(request("/api/admin/work-items", "POST", "h.eyJhYWwiOiJhYWwyIn0.s", { kind: "timeline_steps", project_id: projectId, title: "Planejamento", status: "upcoming" }));
   assert.equal(timeline.status, 201);
   const timelineBody = await timeline.json();
-  const forbiddenMove = await PATCH(request("/api/admin/work-items", "PATCH", "admin-token", { kind: "timeline_steps", id: timelineBody.item.id, changes: { project_id: "99999999-9999-4999-8999-999999999999" } }));
+  const forbiddenMove = await PATCH(request("/api/admin/work-items", "PATCH", "h.eyJhYWwiOiJhYWwyIn0.s", { kind: "timeline_steps", id: timelineBody.item.id, changes: { project_id: "99999999-9999-4999-8999-999999999999" } }));
   assert.equal(forbiddenMove.status, 400);
 
-  const missing = await DELETE(request("/api/admin/work-items?kind=timeline_steps&id=99999999-9999-4999-8999-999999999999", "DELETE", "admin-token"));
+  const missing = await DELETE(request("/api/admin/work-items?kind=timeline_steps&id=99999999-9999-4999-8999-999999999999", "DELETE", "h.eyJhYWwiOiJhYWwyIn0.s"));
   assert.equal(missing.status, 404);
 });
 
