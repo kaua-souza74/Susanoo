@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { authLandingTarget } from '@/lib/auth-landing';
 import { createReadOnlyDevFetch } from '@/lib/dev-read-only-policy.mjs';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -25,5 +26,11 @@ const clientOptions = readOnlyDevelopment
       },
     }
   : undefined;
+
+// Antes de criar o cliente, que lê e apaga os dados do login no endereço.
+if (typeof window !== 'undefined') {
+  const target = authLandingTarget(window.location);
+  if (target) window.location.replace(target);
+}
 
 export const supabase = createClient(supabaseUrl, supabaseKey, clientOptions) as SupabaseClient;

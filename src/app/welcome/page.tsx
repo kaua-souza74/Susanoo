@@ -196,10 +196,11 @@ export default function WelcomePage() {
 
   useEffect(() => {
     let active = true;
+    const socialLoginFailed = new URLSearchParams(window.location.search).has("error");
     const prepareWelcome = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!active) return;
-      if (!user) { router.replace("/login"); return; }
+      if (!user) { router.replace(socialLoginFailed ? "/login?error=oauth" : "/login"); return; }
       if (isUserAdmin(user)) { router.replace("/admin"); return; }
 
       const pendingRole = localStorage.getItem("susanoo_oauth_signup_role");
