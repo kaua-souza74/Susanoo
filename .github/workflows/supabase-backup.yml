@@ -43,10 +43,6 @@ jobs:
             echo "::error::Configure SUPABASE_DB_URL e BACKUP_PASSPHRASE nos secrets do repositório."
             exit 1
           fi
-          if [ "${#BACKUP_PASSPHRASE}" -lt 24 ]; then
-            echo "::error::BACKUP_PASSPHRASE precisa ter pelo menos 24 caracteres."
-            exit 1
-          fi
 
       - name: Gerar e criptografar
         env:
@@ -58,12 +54,19 @@ jobs:
           # Segredo colado com espaço ou quebra de linha no fim quebra a conexão.
           SUPABASE_DB_URL="$(printf '%s' "$SUPABASE_DB_URL" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
           BACKUP_PASSPHRASE="$(printf '%s' "$BACKUP_PASSPHRASE" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          # Confere a senha que vai de fato para o gpg, já sem espaços e quebras de linha.
+          if [ "${#BACKUP_PASSPHRASE}" -lt 24 ]; then
+            echo "::error::BACKUP_PASSPHRASE precisa ter pelo menos 24 caracteres, sem contar espaços nas pontas."
+            exit 1
+          fi
           apt-get update -qq && apt-get install -y -qq gnupg >/dev/null
           mkdir -p out
           stamp=$(date -u +%Y-%m-%d)
-          # Esquemas da aplicação, autenticação e arquivos (metadados). O conteúdo dos arquivos fica no Storage.
-          pg_dump "$SUPABASE_DB_URL" --format=custom --no-owner --no-privileges \
-            --schema=public --schema=auth --schema=storage --file=/tmp/susanoo.dump
+          # Esquemas da aplicação (com os privados), autenticação e arquivos (metadados). O conteúdo dos arquivos fica no Storage.
+          # Com as permissões (GRANT/REVOKE): sem elas, funções protegidas ficariam abertas na restauração.
+          pg_dump "$SUPABASE_DB_URL" --format=custom --no-owner \
+            --schema=public --schema=p0c83_private --schema=p0c84_private \
+            --schema=auth --schema=storage --file=/tmp/susanoo.dump
           pg_restore --list /tmp/susanoo.dump > /dev/null
           echo "Tamanho do dump: $(du -h /tmp/susanoo.dump | cut -f1)"
           gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
@@ -80,3 +83,12 @@ jobs:
           retention-days: 30
           if-no-files-found: error
           compression-level: 0
+
+      # Depois do upload: se a limpeza falhar, o backup do dia já está guardado.
+      - name: Apagar avisos de scripts com mais de 30 dias
+        continue-on-error: true
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          SUPABASE_DB_URL="$(printf '%s' "$SUPABASE_DB_URL" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          psql "$SUPABASE_DB_URL" -qc "delete from public.csp_reports where day < current_date - 29"
