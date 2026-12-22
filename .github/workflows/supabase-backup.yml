@@ -1,0 +1,79 @@
+# Caminho no repositório: .github/workflows/supabase-backup.yml
+# Cópia diária do banco da Susanoo, criptografada antes de sair da máquina do GitHub.
+#
+# O repositório é público: qualquer pessoa logada no GitHub consegue baixar os artefatos.
+# Por isso o arquivo só é guardado depois de criptografado com AES-256 e uma senha que
+# fica apenas nos secrets. Sem a senha, o arquivo não serve para nada.
+#
+# Secrets necessários (Settings > Secrets and variables > Actions):
+#   SUPABASE_DB_URL     conexão do Supabase (Connect > Session pooler), com a senha do banco
+#   BACKUP_PASSPHRASE   senha longa e aleatória, guardada também fora do GitHub
+#
+# Como restaurar: veja docs/backup.md
+
+name: Supabase backup
+
+on:
+  schedule:
+    - cron: "30 6 * * *" # todo dia às 06:30 UTC (03:30 em Brasília)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: postgres:17
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Conferir secrets
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Configure SUPABASE_DB_URL e BACKUP_PASSPHRASE nos secrets do repositório."
+            exit 1
+          fi
+          if [ "${#BACKUP_PASSPHRASE}" -lt 24 ]; then
+            echo "::error::BACKUP_PASSPHRASE precisa ter pelo menos 24 caracteres."
+            exit 1
+          fi
+
+      - name: Gerar e criptografar
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          apt-get update -qq && apt-get install -y -qq gnupg >/dev/null
+          mkdir -p out
+          stamp=$(date -u +%Y-%m-%d)
+          # Esquemas da aplicação, autenticação e arquivos (metadados). O conteúdo dos arquivos fica no Storage.
+          pg_dump "$SUPABASE_DB_URL" --format=custom --no-owner --no-privileges \
+            --schema=public --schema=auth --schema=storage --file=/tmp/susanoo.dump
+          pg_restore --list /tmp/susanoo.dump > /dev/null
+          echo "Tamanho do dump: $(du -h /tmp/susanoo.dump | cut -f1)"
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 --s2k-count 65011712 \
+            --output "out/susanoo-$stamp.dump.gpg" /tmp/susanoo.dump 3<<<"$BACKUP_PASSPHRASE"
+          shred -u /tmp/susanoo.dump
+          ls -lh out
+
+      - name: Guardar por 30 dias
+        uses: actions/upload-artifact@v4
+        with:
+          name: susanoo-backup-${{ github.run_id }}
+          path: out/*.gpg
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
