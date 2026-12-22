@@ -22,6 +22,9 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
   if (event.request) {
     event.request = { url: stripQuery(event.request.url), method: event.request.method };
   }
+  const nextContext = event.contexts?.nextjs as { request_path?: unknown } | undefined;
+  if (nextContext && typeof nextContext.request_path === "string") nextContext.request_path = stripQuery(nextContext.request_path);
+  if (event.transaction) event.transaction = stripQuery(event.transaction);
   if (event.message) event.message = scrub(event.message);
   for (const value of event.exception?.values ?? []) value.value = scrub(value.value);
   event.breadcrumbs = event.breadcrumbs
@@ -38,7 +41,21 @@ export const sharedSentryOptions = {
   dsn: SENTRY_DSN,
   enabled: Boolean(SENTRY_DSN) && process.env.NODE_ENV === "production",
   environment: process.env.VERCEL_ENV || process.env.NEXT_PUBLIC_VERCEL_ENV || "production",
-  sendDefaultPii: false,
-  tracesSampleRate: 0,
+  // Sentry 11 coleta por padrão usuário, IP, cookies, cabeçalhos, corpos, parâmetros e variáveis.
+  // Sem tracesSampleRate o rastreio de desempenho fica desligado.
+  dataCollection: {
+    userInfo: false,
+    cookies: false,
+    httpHeaders: false,
+    httpBodies: [],
+    urlQueryParams: false,
+    graphQL: { document: false, variables: false },
+    genAI: { inputs: false, outputs: false },
+    mcp: { inputs: false, outputs: false },
+    databaseQueryData: false,
+    queues: false,
+    stackFrameVariables: false,
+    frameContextLines: 0,
+  },
   beforeSend: scrubEvent,
 };
