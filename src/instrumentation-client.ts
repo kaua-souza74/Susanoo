@@ -1,3 +1,5 @@
+import * as Sentry from "@sentry/nextjs";
+import { sharedSentryOptions } from "@/lib/monitoring/sentry-options";
 import { createReadOnlyDevFetch, evaluateReadOnlyDevRequest, READ_ONLY_BLOCK_MESSAGE } from "@/lib/dev-read-only-policy.mjs";
 
 const readOnlyDevelopment =
@@ -55,3 +57,7 @@ if (readOnlyDevelopment && typeof window !== "undefined") {
     return Reflect.apply(originalSend, this, args);
   };
 }
+
+Sentry.init(sharedSentryOptions);
+
+export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
