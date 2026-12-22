@@ -1,3 +1,5 @@
+import { getSupabaseAdminClient } from "@/lib/mercadopago/supabase-admin";
+
 const MAX_BYTES = 8_192;
 
 /** Recebe do navegador o que a política em teste (Report-Only) bloquearia, para ajustá-la antes de valer. */
@@ -7,12 +9,15 @@ export async function POST(request: Request) {
     try {
       const report = (JSON.parse(raw) as { "csp-report"?: Record<string, unknown> })["csp-report"];
       if (report) {
-        console.warn(JSON.stringify({
-          stage: "csp_report",
-          directive: clean(report["effective-directive"] ?? report["violated-directive"]),
-          blocked: origin(report["blocked-uri"]),
-          page: path(report["document-uri"]),
-        }));
+        const entry = {
+          directive: clean(report["effective-directive"] ?? report["violated-directive"]) ?? "desconhecida",
+          blocked: origin(report["blocked-uri"]) ?? "desconhecido",
+          page: path(report["document-uri"]) ?? "/",
+        };
+        console.warn(JSON.stringify({ stage: "csp_report", ...entry }));
+        // Guardado por 30 dias para decidir quando a política pode bloquear. Falha aqui não afeta o navegador.
+        await getSupabaseAdminClient().rpc("record_csp_report", { p_directive: entry.directive, p_blocked: entry.blocked, p_page: entry.page })
+          .then(({ error }) => { if (error) console.error(JSON.stringify({ stage: "csp_report_store", code: error.code })); }, () => undefined);
       }
     } catch { /* Relatório malformado: ignorado. */ }
   }
