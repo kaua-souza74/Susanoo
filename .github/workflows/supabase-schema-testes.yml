@@ -45,6 +45,8 @@ jobs:
           pg_dump "$PROD" --schema-only --no-owner --schema=public --schema=p0c83_private --schema=p0c84_private --file=/tmp/schema.sql
           # O schema public já existe em todo projeto Supabase.
           sed -i -E '/^CREATE SCHEMA public;$/d;/^COMMENT ON SCHEMA public /d' /tmp/schema.sql
+          # Padrões de permissão de papéis internos do Supabase: o projeto novo já traz os dele.
+          sed -i -E '/^ALTER DEFAULT PRIVILEGES /d' /tmp/schema.sql
 
           psql "$PROD" -At -v ON_ERROR_STOP=1 > /tmp/extra.sql <<'SQL'
           select format('insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values (%L, %L, %L, %L, %L) on conflict (id) do nothing;',
