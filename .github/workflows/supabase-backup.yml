@@ -55,6 +55,9 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
+          # Segredo colado com espaço ou quebra de linha no fim quebra a conexão.
+          SUPABASE_DB_URL="$(printf '%s' "$SUPABASE_DB_URL" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          BACKUP_PASSPHRASE="$(printf '%s' "$BACKUP_PASSPHRASE" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
           apt-get update -qq && apt-get install -y -qq gnupg >/dev/null
           mkdir -p out
           stamp=$(date -u +%Y-%m-%d)
