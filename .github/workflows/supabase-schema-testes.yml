@@ -48,7 +48,9 @@ jobs:
           # Padrões de permissão de papéis internos do Supabase: o projeto novo já traz os dele.
           sed -i -E '/^ALTER DEFAULT PRIVILEGES /d' /tmp/schema.sql
 
-          psql "$PROD" -At -v ON_ERROR_STOP=1 > /tmp/extra.sql <<'SQL'
+          # As regras do Storage chamam funções do public sem o nome do schema.
+          echo "set search_path = public, extensions;" > /tmp/extra.sql
+          psql "$PROD" -At -v ON_ERROR_STOP=1 >> /tmp/extra.sql <<'SQL'
           select format('insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values (%L, %L, %L, %L, %L) on conflict (id) do nothing;',
                         id, name, public, file_size_limit, allowed_mime_types) from storage.buckets;
           select format('drop policy if exists %I on storage.objects; create policy %I on storage.objects as %s for %s to %s%s%s;',
