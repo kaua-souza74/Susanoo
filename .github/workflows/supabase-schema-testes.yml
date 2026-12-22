@@ -1,0 +1,65 @@
+# Caminho no repositório: .github/workflows/supabase-schema-testes.yml
+# Copia a ESTRUTURA do banco real para o projeto Susanoo-testes: tabelas, funções, regras
+# de acesso (RLS), permissões, buckets do Storage, gatilho de novas contas e Realtime.
+# Nenhum dado é copiado: nem contas, nem pedidos, nem mensagens.
+#
+# Roda só na mão (aba Actions > Supabase estrutura para testes > Run workflow) e só num
+# banco de testes vazio. Para refazer, crie o projeto de testes de novo.
+#
+# Secrets necessários:
+#   SUPABASE_DB_URL        banco real (o mesmo do backup)
+#   SUPABASE_TEST_DB_URL   banco de testes (Connect > Session pooler do Susanoo-testes)
+
+name: Supabase estrutura para testes
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: postgres:17
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Copiar estrutura
+        env:
+          PROD: ${{ secrets.SUPABASE_DB_URL }}
+          TEST: ${{ secrets.SUPABASE_TEST_DB_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          clean() { printf '%s' "$1" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
+          PROD="$(clean "$PROD")"; TEST="$(clean "$TEST")"
+          if [ -z "$PROD" ] || [ -z "$TEST" ]; then echo "::error::Configure SUPABASE_DB_URL e SUPABASE_TEST_DB_URL."; exit 1; fi
+          prod_user=$(printf '%s' "$PROD" | sed -E 's#^[a-z]+://([^:]+):.*#\1#'); test_user=$(printf '%s' "$TEST" | sed -E 's#^[a-z]+://([^:]+):.*#\1#')
+          if [ "$prod_user" = "$test_user" ]; then echo "::error::Os dois segredos apontam para o mesmo projeto."; exit 1; fi
+          used=$(psql "$TEST" -Atc "select count(*) from pg_tables where schemaname='public'")
+          if [ "$used" != "0" ]; then echo "::error::O banco de testes já tem $used tabelas. Este passo só roda num projeto vazio."; exit 1; fi
+
+          pg_dump "$PROD" --schema-only --no-owner --schema=public --schema=p0c83_private --schema=p0c84_private --file=/tmp/schema.sql
+          # O schema public já existe em todo projeto Supabase.
+          sed -i -E '/^CREATE SCHEMA public;$/d;/^COMMENT ON SCHEMA public /d' /tmp/schema.sql
+
+          psql "$PROD" -At -v ON_ERROR_STOP=1 > /tmp/extra.sql <<'SQL'
+          select format('insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values (%L, %L, %L, %L, %L) on conflict (id) do nothing;',
+                        id, name, public, file_size_limit, allowed_mime_types) from storage.buckets;
+          select format('drop policy if exists %I on storage.objects; create policy %I on storage.objects as %s for %s to %s%s%s;',
+                        policyname, policyname, permissive, cmd, array_to_string(roles, ', '),
+                        coalesce(' using (' || qual || ')', ''), coalesce(' with check (' || with_check || ')', ''))
+            from pg_policies where schemaname = 'storage' and tablename = 'objects';
+          select 'drop trigger if exists ' || quote_ident(tgname) || ' on auth.users; ' || pg_get_triggerdef(oid) || ';'
+            from pg_trigger where tgrelid = 'auth.users'::regclass and not tgisinternal;
+          select format('alter publication supabase_realtime add table %I.%I;', schemaname, tablename)
+            from pg_publication_tables where pubname = 'supabase_realtime';
+          SQL
+
+          psql "$TEST" -v ON_ERROR_STOP=1 --single-transaction -q -f /tmp/schema.sql -f /tmp/extra.sql
+          echo "Tabelas no banco de testes: $(psql "$TEST" -Atc "select count(*) from pg_tables where schemaname='public'")"
+          echo "Tabelas com RLS desligado: $(psql "$TEST" -Atc "select count(*) from pg_tables where schemaname='public' and not rowsecurity")"
+          rm -f /tmp/schema.sql /tmp/extra.sql

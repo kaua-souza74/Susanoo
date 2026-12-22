@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 // Optional validation output preserves the running development .next directory.
 const validationDir = process.env.SUSANOO_VALIDATION_DIST_DIR;
@@ -18,7 +19,7 @@ const candidatePolicy = [
   `font-src 'self' data: ${mercadoPago}`,
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https://*.supabase.co",
-  `connect-src 'self' https://*.supabase.co wss://*.supabase.co ${mercadoPago} https://viacep.com.br https://vitals.vercel-insights.com https://vercel.live${isDevelopment ? " ws:" : ""}`,
+  `connect-src 'self' https://*.supabase.co wss://*.supabase.co ${mercadoPago} https://viacep.com.br https://*.ingest.us.sentry.io https://vitals.vercel-insights.com https://vercel.live${isDevelopment ? " ws:" : ""}`,
   `frame-src 'self' blob: ${mercadoPago} https://challenges.cloudflare.com https://vercel.live`,
   "worker-src 'self' blob:",
   "form-action 'self'",
@@ -62,4 +63,5 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Sem token do Sentry: nada de envio de source maps nem telemetria no build.
+export default withSentryConfig(nextConfig, { silent: true, telemetry: false, sourcemaps: { disable: true } });
