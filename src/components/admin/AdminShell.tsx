@@ -3,7 +3,7 @@ import { ReactNode, useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   LayoutDashboard, Users, MessageSquareText, LogOut, LayoutList, Rocket, Plus, Clock, Bell, Menu, X, Zap,
-  WandSparkles, BadgeCheck, ChevronRight, Headset, FolderKanban, Store, UserRound, Settings, SlidersHorizontal, ShoppingBag, Receipt, Wallet } from "lucide-react";
+  WandSparkles, BadgeCheck, ChevronRight, Headset, FolderKanban, Store, UserRound, Settings, SlidersHorizontal, ShoppingBag, Receipt, Wallet, UserCheck, Star } from "lucide-react";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { supabase } from "@/lib/supabase";
 import { usePathname } from "next/navigation";
@@ -24,6 +24,8 @@ const GROUPS: NavGroup[] = [
     icon: <Headset className={ICON} />,
     items: [
       { label: "Clientes", href: "/admin/clients", icon: <Users className={ICON} /> },
+      { label: "Candidaturas", href: "/admin/candidaturas", icon: <UserCheck className={ICON} /> },
+      { label: "Avaliações", href: "/admin/avaliacoes", icon: <Star className={ICON} /> },
       { label: "Compras", href: "/admin/purchases", icon: <Receipt className={ICON} /> },
       { label: "Repasses", href: "/admin/payouts", icon: <Wallet className={ICON} /> },
       { label: "Mensagens", href: "/admin/chat", icon: <MessageSquareText className={ICON} />, badgeKey: "chat" },

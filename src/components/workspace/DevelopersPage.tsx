@@ -19,6 +19,7 @@ export default function DevelopersPage() {
   const [retryCount, setRetryCount] = useState(0);
   const [skill, setSkill] = useState<string | null>(null);
   const [sort, setSort] = useState<"relevance" | "rating">("relevance");
+  const [kind, setKind] = useState<"all" | "team" | "verified">("all");
   const router = useRouter();
 
   useEffect(() => {
@@ -49,17 +50,19 @@ export default function DevelopersPage() {
 
   const filteredDevelopers = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("pt-BR");
-    const completeness = (d: DeveloperProfile) => (d.avatar_url || d.avatar ? 2 : 0) + (d.bio ? 2 : 0) + ((d.skills || []).length ? 1 : 0) + (d.location ? 1 : 0) + (d.verified ? 2 : 0);
+    const completeness = (d: DeveloperProfile) => (d.avatar_url || d.avatar ? 2 : 0) + (d.bio ? 2 : 0) + ((d.skills || []).length ? 1 : 0) + (d.location ? 1 : 0) + (d.verified ? 4 : 0) + (d.team_member ? 3 : 0);
     const ratingOf = (d: DeveloperProfile) => (Number(d.reviews) > 0 ? Number(d.rating) || 0 : 0);
     return developers
       .filter((developer) => {
         if (skill && !(developer.skills || []).includes(skill)) return false;
+        if (kind === "team" && !developer.team_member) return false;
+        if (kind === "verified" && !developer.verified) return false;
         if (!query) return true;
         const searchableValues = [developer.name, developer.role, developer.location, developer.bio, ...(developer.skills || [])];
         return searchableValues.some((value) => value?.toLocaleLowerCase("pt-BR").includes(query));
       })
       .sort((a, b) => sort === "rating" ? ratingOf(b) - ratingOf(a) || completeness(b) - completeness(a) : completeness(b) - completeness(a));
-  }, [developers, search, skill, sort]);
+  }, [developers, search, skill, sort, kind]);
 
   const topSkills = useMemo(() => {
     const counts = new Map<string, number>();
@@ -116,10 +119,13 @@ export default function DevelopersPage() {
                 );
               })}
             </div>
+            <div className="flex flex-wrap items-center gap-2">
+            <SelectMenu ariaLabel="Tipo de perfil" className="min-w-40" triggerClassName="h-8 rounded-lg px-2.5 text-[13px]" value={kind} onChange={v => setKind(v as typeof kind)} options={[{ value: "all", label: "Todos os perfis" }, { value: "team", label: "Equipe Susanoo" }, { value: "verified", label: "Verificados" }]} />
             <label className="flex items-center gap-2 text-[13px] text-foreground/60">
               Ordenar
               <SelectMenu ariaLabel="Ordenar" className="min-w-48" triggerClassName="h-8 rounded-lg px-2.5 text-[13px]" value={sort} onChange={v => setSort(v as typeof sort)} options={[{ value: "relevance", label: "Perfis mais completos" }, { value: "rating", label: "Melhor avaliados" }]} />
             </label>
+            </div>
           </div>
         )}
         <section aria-label="Lista de profissionais" aria-live="polite">

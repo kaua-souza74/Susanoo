@@ -3,6 +3,7 @@ import { ProgressiveImage } from "@/components/ui/progressive-image";
 import { useCallback, useEffect, useRef, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ProfileBadges } from "@/components/developers/ProfileBadges";
 import { ArrowLeft, BadgeCheck, Calendar, GraduationCap, MapPin, MessageSquareText, Star, Users } from "lucide-react";
 import { MotionConfig, motion } from "framer-motion";
 import { DeveloperSitesGallery } from "@/components/marketplace/DeveloperSitesGallery";
@@ -26,6 +27,7 @@ type PublicProfile = {
     skills: string[] | null;
     education: string | null;
     verified: boolean | null;
+    team_member?: boolean | null;
 };
 
 type GalleryProject = { id: string; name: string; cover_url: string | null };
@@ -141,6 +143,7 @@ export default function DeveloperProfilePage({ params }: { params: Promise<{ id:
                                 <span className="truncate">{name}</span>
                                 {dev.verified && <BadgeCheck className="h-5 w-5 shrink-0 text-accent" aria-label="Perfil verificado" />}
                             </h1>
+                            <ProfileBadges teamMember={dev.team_member} verified={dev.verified} />
                             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-foreground/65">
                                 <span>{role}</span>
                                 {dev.location && <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{dev.location}</span>}

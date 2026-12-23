@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ProgressiveImage } from "@/components/ui/progressive-image";
 import Link from "next/link";
+import { ProfileBadges } from "@/components/developers/ProfileBadges";
 import { BadgeCheck, GraduationCap, MapPin, MessageSquareText, Star } from "lucide-react";
 
 export interface DeveloperProfile {
@@ -19,6 +20,7 @@ export interface DeveloperProfile {
   rating?: number | string | null;
   reviews?: number | null;
   verified?: boolean | null;
+  team_member?: boolean | null;
 }
 
 /** Names typed in all caps ("KAUA DE SOUZA") read as shouting; show them in title case. */
@@ -50,11 +52,11 @@ export default function DeveloperCard({ developer }: { developer: DeveloperProfi
   const hasReviews = Number(developer.reviews) > 0 && Number.isFinite(rating) && rating > 0;
   const profileHref = `/developers/${encodeURIComponent(developer.id)}`;
   const contactQuery = new URLSearchParams({ devId: developer.id, devName: name });
-  const role = developer.role && developer.role !== "developer" ? developer.role : "Desenvolvedor";
+  const role = developer.team_member ? "Desenvolvedor" : developer.role && developer.role !== "developer" ? developer.role : "Desenvolvedor";
   const hue = hueFor(developer.id);
 
   return (
-    <article className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-surface-border transition-colors duration-200 hover:border-foreground/25">
+    <article className={`group relative flex h-full min-w-0 flex-col overflow-hidden rounded-xl border transition-colors duration-200 ${developer.team_member ? "team-card border-transparent" : "border-surface-border hover:border-foreground/25"}`}>
       <div aria-hidden="true" className="relative h-20 overflow-hidden" style={{ background: `linear-gradient(135deg, hsl(${hue} 30% 16%), hsl(${(hue + 40) % 360} 25% 10%))` }}>
         {showAvatar && <ProgressiveImage src={avatar!} alt="" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-40 blur-2xl" />}
       </div>
@@ -81,8 +83,9 @@ export default function DeveloperCard({ developer }: { developer: DeveloperProfi
 
         <h2 className="mt-3 flex items-center gap-1.5 text-[15px] font-medium leading-tight">
           <Link href={profileHref} className="truncate outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent/60">{name}</Link>
-          {developer.verified ? <BadgeCheck className="h-4 w-4 shrink-0 text-accent" aria-label="Perfil verificado" /> : null}
+          {developer.verified && !developer.team_member ? <BadgeCheck className="h-4 w-4 shrink-0 text-accent" aria-label="Perfil verificado" /> : null}
         </h2>
+        <ProfileBadges teamMember={developer.team_member} verified={developer.verified} />
         <p className="mt-1 flex items-center gap-1.5 truncate text-[13px] text-foreground/65">
           {role}
           {developer.location ? (

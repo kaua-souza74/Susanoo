@@ -2,6 +2,7 @@
 import { ProgressiveImage } from "@/components/ui/progressive-image";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { ProjectFeedbackDialog, templateIdOf } from "@/components/workspace/ProjectFeedbackDialog";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight, ExternalLink, MessageSquareText, PenLine, Search, ShoppingBag } from "lucide-react";
 import Link from "next/link";
@@ -21,6 +22,17 @@ export default function MyPurchasesPage() {
     const [projectError, setProjectError] = useState<string | null>(null);
     const [refreshCount, setRefreshCount] = useState(0);
     const [filter, setFilter] = useState<"all" | "active" | "done">("all");
+    // Avaliação depois da compra: quais projetos já foram avaliados e qual está aberto agora.
+    const [rated, setRated] = useState<Set<string>>(new Set());
+    const [rating, setRating] = useState<{ id: string; name: string; description?: string | null; developer_id?: string | null } | null>(null);
+    const [now] = useState(() => Date.now());
+    useEffect(() => {
+        let active = true;
+        supabase.from("service_feedback").select("project_id").then(({ data }) => {
+            if (active && data) setRated(new Set(data.map((row: { project_id: string | null }) => String(row.project_id))));
+        });
+        return () => { active = false; };
+    }, []);
     const router = useRouter();
 
     useEffect(() => {
@@ -336,12 +348,18 @@ export default function MyPurchasesPage() {
                                             </a>
                                         )}
                                     </div>
+                                    {!rated.has(proj.id) && (status === "done" || status === "live" || (templateIdOf(proj) && proj.created_at && now - new Date(proj.created_at).getTime() > 7 * 86_400_000)) && (
+                                        <button type="button" onClick={() => setRating(proj)} className="mt-2 flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-accent ring-1 ring-accent/30 transition-colors hover:bg-accent/10">
+                                            Avaliar este projeto
+                                        </button>
+                                    )}
                                 </motion.li>
                             );
                         })}
                         </AnimatePresence>
                     </motion.ul>
                 )}
+                {rating && <ProjectFeedbackDialog project={rating} open onClose={() => setRating(null)} onSent={() => { setRated((set) => new Set(set).add(rating.id)); setRating(null); }} />}
             </div>
         </div>
         </MotionConfig>
