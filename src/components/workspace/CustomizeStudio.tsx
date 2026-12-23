@@ -6,7 +6,7 @@ import { use, useCallback, useEffect, useMemo, useRef, useState, type PointerEve
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  ArrowLeft, Camera, Check, Circle, ExternalLink, FileText, Hand, LoaderCircle, MapPin, MessageCircle,
+  ArrowLeft, Camera, Check, Circle, CircleHelp, ExternalLink, FileText, Hand, LoaderCircle, MapPin, MessageCircle,
   Paperclip, PenLine, RefreshCw, RotateCcw, Square, Trash2, Type, Upload, X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -17,7 +17,7 @@ import { isUserAdmin } from "@/lib/admin/access";
 type Kind = "pin" | "circle" | "rect" | "pen" | "text";
 type Tool = Kind | "hand";
 type Point = [number, number];
-type Geometry = { x: number; y: number; w?: number; h?: number; points?: Point[] };
+type Geometry = { x: number; y: number; w?: number; h?: number; points?: Point[]; strokes?: Point[][] };
 type Attachment = { path: string; name: string; type: string };
 type Marker = {
   id: string; project_id: string; capture_id: string; author_id: string; kind: Kind; geometry: Geometry;
@@ -36,7 +36,8 @@ const TOOLS: { key: Tool; label: string; hint: string; icon: typeof MapPin; shor
   { key: "pen", label: "Caneta", hint: "Desenhe livremente", icon: PenLine, shortcut: "P" },
   { key: "text", label: "Texto", hint: "Escreva direto na página", icon: Type, shortcut: "T" },
 ];
-const TUTORIAL_KEY = "susanoo:customize-tutorial-seen";
+// Um tutorial por compra: aparece na primeira vez que o cliente abre cada projeto.
+const tutorialKey = (projectId: string) => `susanoo:customize-tutorial-seen:${projectId}`;
 const round = (n: number) => Math.round(Math.min(1, Math.max(0, n)) * 10000) / 10000;
 
 /** Ponto onde o número da marcação aparece. */
@@ -50,6 +51,7 @@ function anchorOf(m: { kind: Kind; geometry: Geometry }): Point {
 
 const TUTORIAL = [
   { icon: MapPin, title: "Aponte o que quer mudar", text: "Escolha uma ferramenta e marque direto na página: um comentário num ponto, um círculo, uma área ou um rabisco." },
+  { icon: PenLine, title: "Escreva com a caneta", text: "Com a caneta você desenha e escreve à mão por cima da página, com o mouse, o dedo ou uma caneta de tablet. Os traços feitos em sequência viram uma marcação só." },
   { icon: MessageCircle, title: "Explique do seu jeito", text: "Cada marcação vira um item na lista ao lado. Escreva o que deve mudar, como se estivesse falando com a gente." },
   { icon: Paperclip, title: "Mande seus materiais", text: "Anexe logo, fotos e referências na marcação certa. O desenvolvedor recebe tudo organizado e vai marcando o que já fez." },
 ];
@@ -99,7 +101,7 @@ function MarkerShape({ m, w, h, active }: { m: Pick<Marker, "kind" | "geometry" 
     switch (m.kind) {
       case "rect": return <rect x={g.x * w} y={g.y * h} width={(g.w ?? 0) * w} height={(g.h ?? 0) * h} rx={6} fill={`${stroke}14`} stroke={stroke} strokeWidth={sw} vectorEffect="non-scaling-stroke" />;
       case "circle": return <ellipse cx={(g.x + (g.w ?? 0) / 2) * w} cy={(g.y + (g.h ?? 0) / 2) * h} rx={((g.w ?? 0) / 2) * w} ry={((g.h ?? 0) / 2) * h} fill="none" stroke={stroke} strokeWidth={sw} vectorEffect="non-scaling-stroke" />;
-      case "pen": return <polyline points={(g.points ?? []).map(([x, y]) => `${x * w},${y * h}`).join(" ")} fill="none" stroke={stroke} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />;
+      case "pen": return <>{(g.strokes?.length ? g.strokes : [g.points ?? []]).map((line, index) => <polyline key={index} points={line.map(([x, y]) => `${x * w},${y * h}`).join(" ")} fill="none" stroke={stroke} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}</>;
       default: return null;
     }
   })();
@@ -128,6 +130,10 @@ export default function CustomizeStudio({ params }: { params: Promise<{ id: stri
   const [activeId, setActiveId] = useState<string | null>(null);
   const [filter, setFilter] = useState<"open" | "done" | "all">("open");
   const [showTutorial, setShowTutorial] = useState(false);
+  // A caneta junta os traços feitos em sequência num desenho só, para dar para escrever palavras.
+  const penStrokes = useRef<Point[][]>([]);
+  const penTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [penDrawing, setPenDrawing] = useState<Point[][]>([]);
   const stageRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<Point | null>(null);
 
@@ -215,7 +221,7 @@ export default function CustomizeStudio({ params }: { params: Promise<{ id: stri
       if (latest) { setCaptureId(latest.id); void signCapture(latest); }
       setLoading(false);
       const isClient = proj.client_id === user.id && !isProjectCancelled(proj);
-      try { if (isClient && !localStorage.getItem(TUTORIAL_KEY)) setShowTutorial(true); } catch { /* sem storage, sem tutorial */ }
+      try { if (isClient && !localStorage.getItem(tutorialKey(projectId))) setShowTutorial(true); } catch { /* sem storage, sem tutorial */ }
       if (isClient && list.length === 0) void requestCapture();
     })();
     return () => { active = false; };
@@ -236,7 +242,7 @@ export default function CustomizeStudio({ params }: { params: Promise<{ id: stri
 
   const closeTutorial = () => {
     setShowTutorial(false);
-    try { localStorage.setItem(TUTORIAL_KEY, "1"); } catch { /* ok */ }
+    try { localStorage.setItem(tutorialKey(projectId), "1"); } catch { /* ok */ }
   };
 
   /* ----- desenho ----- */
@@ -253,6 +259,7 @@ export default function CustomizeStudio({ params }: { params: Promise<{ id: stri
     const p = pointFrom(e);
     if (!p) return;
     if (tool === "pin" || tool === "text") { void createMarker({ kind: tool, geometry: { x: p[0], y: p[1] } }); return; }
+    if (penTimer.current) { clearTimeout(penTimer.current); penTimer.current = null; }
     e.currentTarget.setPointerCapture(e.pointerId);
     startRef.current = p;
     setDraft(tool === "pen" ? { kind: "pen", geometry: { x: p[0], y: p[1], points: [p] } } : { kind: tool, geometry: { x: p[0], y: p[1], w: 0, h: 0 } });
@@ -267,7 +274,7 @@ export default function CustomizeStudio({ params }: { params: Promise<{ id: stri
       const pts = draft.geometry.points ?? [];
       const last = pts[pts.length - 1];
       if (last && Math.hypot(last[0] - p[0], last[1] - p[1]) < 0.002) return;
-      setDraft({ ...draft, geometry: { ...draft.geometry, points: [...pts, p].slice(0, 400) } });
+      setDraft({ ...draft, geometry: { ...draft.geometry, points: [...pts, p].slice(0, 300) } });
     } else {
       setDraft({ ...draft, geometry: { x: Math.min(s[0], p[0]), y: Math.min(s[1], p[1]), w: round(Math.abs(p[0] - s[0])), h: round(Math.abs(p[1] - s[1])) } });
     }
@@ -278,7 +285,15 @@ export default function CustomizeStudio({ params }: { params: Promise<{ id: stri
     startRef.current = null;
     setDraft(null);
     if (!d) return;
-    const tooSmall = d.kind === "pen" ? (d.geometry.points?.length ?? 0) < 3 : (d.geometry.w ?? 0) < 0.01 && (d.geometry.h ?? 0) < 0.005;
+    if (d.kind === "pen") {
+      // Um toque curto também vale: é o pingo do "i" ou um ponto final.
+      const line = d.geometry.points ?? [];
+      if (line.length && penStrokes.current.length < 40) penStrokes.current = [...penStrokes.current, line.length > 1 ? line : [line[0]!, line[0]!]];
+      setPenDrawing([...penStrokes.current]);
+      penTimer.current = setTimeout(flushPen, 1200);
+      return;
+    }
+    const tooSmall = (d.geometry.w ?? 0) < 0.01 && (d.geometry.h ?? 0) < 0.005;
     if (!tooSmall) void createMarker(d);
   };
 
@@ -299,6 +314,18 @@ export default function CustomizeStudio({ params }: { params: Promise<{ id: stri
     setActiveId(cur => (cur === tempId ? data.id : cur));
   };
 
+  // A caneta junta os traços feitos em sequência num desenho só, para dar para escrever palavras.
+  const flushPen = () => {
+    if (penTimer.current) { clearTimeout(penTimer.current); penTimer.current = null; }
+    const strokes = penStrokes.current;
+    if (!strokes.length) return;
+    penStrokes.current = [];
+    setPenDrawing([]);
+    const [x, y] = strokes[0]![0]!;
+    void createMarker({ kind: "pen", geometry: { x, y, points: strokes[0], strokes } });
+  };
+  useEffect(() => { if (tool !== "pen" && penStrokes.current.length) flushPen(); });
+
   const updateMarker = async (id: string, patch: Partial<Pick<Marker, "comment" | "status" | "attachments">>) => {
     setMarkers(prev => prev.map(m => (m.id === id ? { ...m, ...patch } : m)));
     if (id.startsWith("temp-")) return;
@@ -316,6 +343,11 @@ export default function CustomizeStudio({ params }: { params: Promise<{ id: stri
   };
 
   const undoLast = () => {
+    if (penStrokes.current.length) {
+      penStrokes.current = penStrokes.current.slice(0, -1);
+      setPenDrawing([...penStrokes.current]);
+      return;
+    }
     const mine = visibleMarkers.filter(m => m.author_id === userId);
     const last = mine[mine.length - 1];
     if (last) void deleteMarker(last.id);
@@ -395,6 +427,7 @@ export default function CustomizeStudio({ params }: { params: Promise<{ id: stri
                 ))}
                 <span className="mx-1 h-6 w-px bg-surface-border" />
                 <button type="button" onClick={undoLast} title="Desfazer a última marcação" aria-label="Desfazer" className="flex h-9 w-9 items-center justify-center rounded-xl text-foreground/65 hover:bg-foreground/[0.06] hover:text-foreground"><RotateCcw className="h-4 w-4" /></button>
+                <button type="button" onClick={() => setShowTutorial(true)} title="Como usar" aria-label="Ver tutorial" className="flex h-9 w-9 items-center justify-center rounded-xl text-foreground/65 hover:bg-foreground/[0.06] hover:text-foreground"><CircleHelp className="h-4 w-4" /></button>
               </div>
             </div>
           )}
@@ -430,6 +463,7 @@ export default function CustomizeStudio({ params }: { params: Promise<{ id: stri
 
                   <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
                     {visibleMarkers.map(m => <MarkerShape key={m.id} m={m} w={w} h={h} active={m.id === activeId} />)}
+                    {penDrawing.length > 0 && <MarkerShape m={{ kind: "pen", geometry: { x: 0, y: 0, strokes: penDrawing }, color, comment: "", status: "open" }} w={w} h={h} active />}
                     {draft && <MarkerShape m={{ ...draft, color, comment: "", status: "open" }} w={w} h={h} active />}
                   </svg>
 

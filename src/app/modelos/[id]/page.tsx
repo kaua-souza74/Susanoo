@@ -42,7 +42,7 @@ export default async function TemplatePage({ params }: Props) {
     <main className="min-h-screen bg-background px-4 pb-24 pt-8 text-foreground sm:px-8">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <div className="mx-auto w-full max-w-5xl">
-        <Link href="/marketplace" className="inline-flex items-center gap-1.5 text-sm text-foreground/60 transition-colors hover:text-foreground">
+        <Link href="/modelos" className="inline-flex items-center gap-1.5 text-sm text-foreground/60 transition-colors hover:text-foreground">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Todos os modelos
         </Link>
 

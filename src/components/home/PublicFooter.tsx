@@ -3,7 +3,7 @@ import { Wordmark } from "@/components/wordmark";
 
 const LINKS = [
   ["Como funciona", "/tutorial"],
-  ["Modelos de site", "/marketplace"],
+  ["Modelos de site", "/modelos"],
   ["Para desenvolvedores", "/sou-desenvolvedor"],
   ["Dúvidas", "/faq"],
   ["Privacidade", "/privacidade"],

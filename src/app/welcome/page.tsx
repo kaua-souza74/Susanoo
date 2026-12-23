@@ -223,13 +223,14 @@ export default function WelcomePage() {
             cache: "no-store",
           });
           const result = await response.json().catch(() => null) as { role?: string; assigned?: boolean } | null;
-          if (!response.ok || (result?.role !== "client" && result?.role !== "developer")) {
+          if (!response.ok || (result?.role !== "client" && result?.role !== "developer" && result?.role !== "admin")) {
             setOAuthPreparationError("Sua conta entrou, mas não conseguimos concluir a configuração do perfil. Tente novamente.");
             setLoading(false);
             return;
           }
 
           localStorage.removeItem("susanoo_oauth_signup_role");
+          if (result.role === "admin") { router.replace("/admin"); return; }
           if (result.role !== pendingRole) {
             setOAuthNotice(`Esta conta já existia como ${result.role === "developer" ? "desenvolvedor" : "cliente"}; mantivemos o tipo de perfil atual.`);
           }

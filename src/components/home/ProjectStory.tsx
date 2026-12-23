@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { motion, useMotionValueEvent, useScroll, useTransform, type MotionValue } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { animate, motion, useMotionValue, useMotionValueEvent, useScroll, useTransform, type MotionValue } from "framer-motion";
 import { ArrowDown, Check } from "lucide-react";
 import { useMotionPreferences } from "@/components/motion-preferences";
 import { BrowserFrame, SEGMENTS, SitePreview, siteAddress, type SiteProps } from "./SitePreview";
@@ -83,7 +83,8 @@ export function ProjectStory(props: SiteProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  const pending = useTransform(scrollYProgress, [0.53, 0.72], [100, 0]);
+  // A revelação do site na etapa 3 roda no tempo, já que cada rolada pula uma etapa inteira.
+  const pending = useMotionValue(100);
   const clipPath = useTransform(pending, (value) => `inset(0 ${value}% 0 0)`);
   const edge = useTransform(pending, (value) => `${100 - value}%`);
   useMotionValueEvent(scrollYProgress, "change", (value) => setStep(Math.min(3, Math.max(0, Math.floor(value * 4)))));
@@ -95,20 +96,101 @@ export function ProjectStory(props: SiteProps) {
     window.scrollTo({ top: top + (el.offsetHeight - window.innerHeight) * ((index + 0.5) / 4), behavior: "smooth" });
   };
 
+  useEffect(() => {
+    if (step !== 2) { pending.set(100); return; }
+    const controls = animate(pending, 0, { duration: 1.4, delay: 0.3, ease: EASE });
+    return () => controls.stop();
+  }, [step, pending]);
+
+  // Enquanto a seção está fixa na tela, cada gesto de rolagem avança ou volta exatamente uma etapa.
+  const stepRef = useRef(0);
+  useEffect(() => { stepRef.current = step; }, [step]);
+  useEffect(() => {
+    if (reduceMotion) return;
+    let lockedUntil = 0;
+    let touchStart: number | null = null;
+    const pinned = () => {
+      const rect = ref.current?.getBoundingClientRect();
+      return Boolean(rect && rect.top <= 1 && rect.bottom >= window.innerHeight - 1);
+    };
+    const target = (direction: number) => {
+      const next = stepRef.current + direction;
+      return pinned() && next >= 0 && next < STEPS.length ? next : null;
+    };
+    const move = (next: number) => {
+      const now = Date.now();
+      if (now < lockedUntil) return;
+      lockedUntil = now + 750;
+      stepRef.current = next;
+      goTo(next);
+    };
+    const onWheel = (event: WheelEvent) => {
+      if (Math.abs(event.deltaY) < 4 || event.ctrlKey) return;
+      const next = target(Math.sign(event.deltaY));
+      if (next === null) return;
+      event.preventDefault();
+      move(next);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable='true']")) return;
+      const direction = ["ArrowDown", "PageDown", " "].includes(event.key) ? 1 : ["ArrowUp", "PageUp"].includes(event.key) ? -1 : 0;
+      if (!direction || event.shiftKey && event.key === " ") return;
+      const next = target(direction);
+      if (next === null) return;
+      event.preventDefault();
+      move(next);
+    };
+    const onTouchStart = (event: TouchEvent) => { touchStart = event.touches[0]?.clientY ?? null; };
+    const onTouchMove = (event: TouchEvent) => {
+      if (touchStart === null) return;
+      const delta = touchStart - (event.touches[0]?.clientY ?? touchStart);
+      if (Math.abs(delta) < 8) return;
+      const next = target(Math.sign(delta));
+      if (next === null) return;
+      event.preventDefault();
+      if (Math.abs(delta) > 40) { touchStart = null; move(next); }
+    };
+    const onTouchEnd = () => { touchStart = null; };
+    // Captura antes da rolagem suave do site, que respeita o evento já tratado.
+    window.addEventListener("wheel", onWheel, { passive: false, capture: true });
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: false });
+    window.addEventListener("touchend", onTouchEnd);
+    return () => {
+      window.removeEventListener("wheel", onWheel, true);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", onTouchEnd);
+    };
+  }, [reduceMotion]);
+
   const stage = (index: number, scrub: boolean) => {
     if (index === 0) return <Chat {...props} />;
     if (index === 1) return <Plan {...props} />;
     return (
       <div className="relative w-full">
-        <BrowserFrame address={index === 3 ? siteAddress(props.name) : "prévia do projeto"}>
+        {/* No celular o site aparece num celular; no computador, no navegador. */}
+        <div className="relative mx-auto aspect-[9/17] h-[40svh] overflow-hidden rounded-[2rem] border-[6px] border-[#2a2a31] bg-white md:hidden">
           {index === 2 && scrub ? (
             <>
-              <div className="absolute inset-0"><SitePreview {...props} wireframe /></div>
-              <motion.div className="absolute inset-0" style={{ clipPath }}><SitePreview {...props} /></motion.div>
-              <motion.div className="absolute inset-y-0 w-0.5 bg-[#18181d]" style={{ left: edge }} aria-hidden="true" />
+              <div className="absolute inset-0"><SitePreview {...props} wireframe phone /></div>
+              <motion.div className="absolute inset-0" style={{ clipPath }}><SitePreview {...props} phone /></motion.div>
             </>
-          ) : <SitePreview {...props} />}
-        </BrowserFrame>
+          ) : <SitePreview {...props} phone />}
+        </div>
+        <div className="hidden md:block">
+          <BrowserFrame address={index === 3 ? siteAddress(props.name) : "prévia do projeto"}>
+            {index === 2 && scrub ? (
+              <>
+                <div className="absolute inset-0"><SitePreview {...props} wireframe /></div>
+                <motion.div className="absolute inset-0" style={{ clipPath }}><SitePreview {...props} /></motion.div>
+                <motion.div className="absolute inset-y-0 w-0.5 bg-[#18181d]" style={{ left: edge }} aria-hidden="true" />
+              </>
+            ) : <SitePreview {...props} />}
+          </BrowserFrame>
+        </div>
         {index === 3 && (
           <div className="absolute inset-x-0 -bottom-5 flex justify-center">
             <motion.p
