@@ -351,7 +351,7 @@ export default function WelcomePage() {
           )}
         </header>
 
-        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-6 pb-6 sm:px-8 sm:pb-8">
+        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-x-none px-6 pb-6 sm:px-8 sm:pb-8">
           <AnimatePresence mode="wait" initial={false} custom={direction}>
             {!isChoiceStep && slide ? (
               <motion.div
@@ -361,14 +361,14 @@ export default function WelcomePage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: direction * -30 }}
                 transition={{ duration: 0.32, ease: EASE }}
-                className="grid min-h-[26rem] grid-cols-1 items-center gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-12"
+                className="grid min-h-[26rem] min-w-0 grid-cols-1 items-center gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-12"
               >
-                <div>
+                <div className="min-w-0">
                   <p className="text-[13px] text-violet-300/80">{step + 1} de {total}</p>
-                  <h1 className="mt-3 text-3xl font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[2.6rem]">{slide.title(firstName)}</h1>
+                  <h1 className="mt-3 text-3xl font-semibold leading-[1.1] tracking-[-0.03em] [overflow-wrap:anywhere] sm:text-[2.6rem]">{slide.title(firstName)}</h1>
                   <p className="mt-4 max-w-md text-[15px] leading-relaxed text-white/60">{slide.text}</p>
                 </div>
-                <div className="relative h-72 sm:h-80">{slide.visual({ supportAvatar, name: firstName })}</div>
+                <div className="relative h-72 min-w-0 overflow-hidden sm:h-80">{slide.visual({ supportAvatar, name: firstName })}</div>
               </motion.div>
             ) : (
               <motion.div key="choice" initial={{ opacity: 0, x: direction * 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.32, ease: EASE }} className="mx-auto flex min-h-[26rem] max-w-2xl flex-col justify-center">
