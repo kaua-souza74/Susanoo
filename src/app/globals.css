@@ -613,8 +613,11 @@ html[data-perf="performance"] * {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
-html[data-perf="balanced"] [class*="blur-["],
-html[data-perf="performance"] [class*="blur-["],
+/* Só os brilhos decorativos (blur-[...]); fundos escurecidos de janelas (backdrop-blur-[...]) continuam. */
+html[data-perf="balanced"] [class^="blur-["],
+html[data-perf="balanced"] [class*=" blur-["],
+html[data-perf="performance"] [class^="blur-["],
+html[data-perf="performance"] [class*=" blur-["],
 html[data-perf="balanced"] .perf-heavy,
 html[data-perf="performance"] .perf-heavy { display: none !important; }
 html[data-perf="balanced"] [class*="animate-ping"],

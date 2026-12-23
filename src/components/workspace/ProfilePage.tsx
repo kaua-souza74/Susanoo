@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { getAccountStorageKey } from "@/lib/account";
 import { getProfileAccountType } from "@/lib/commerce/account-role";
-import { favoriteIdentity, loadLikedProjects } from "@/lib/profile-social.mjs";
+import { favoriteIdentity, loadLikedProjects, setProjectLike } from "@/lib/profile-social.mjs";
 import { persistOwnProfile } from "@/lib/profile-persistence.mjs";
 import { compressImageLosslessly } from "@/lib/images/compress-losslessly";
 import { emptyTaskProgress, loadTaskProgress, WORK_ITEMS_READ_ENABLED } from "@/lib/work-items/progress.mjs";
@@ -187,6 +187,20 @@ export default function ProfilePage() {
 
     const avatarInputRef = useRef<HTMLInputElement>(null);
     const bannerInputRef = useRef<HTMLInputElement>(null);
+
+    const unlike = async (proj: { id: string; catalog_source?: string }) => {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        const key = favoriteIdentity(proj);
+        const before = likedProjects;
+        setLikedProjects((list) => list.filter((item) => favoriteIdentity(item) !== key));
+        try {
+            await setProjectLike(supabase, user.id, proj.id, true, proj.catalog_source === "marketplace_templates" ? "marketplace_template" : "project");
+        } catch {
+            setLikedProjects(before);
+            showToast("Não foi possível descurtir. Tente de novo.");
+        }
+    };
 
     const showToast = (msg: string) => {
         setToastMessage(msg);
@@ -866,7 +880,8 @@ export default function ProfilePage() {
                             ) : likedProjects.length > 0 ? (
                                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                                     {likedProjects.map((proj, index) => (
-                                        <motion.div key={favoriteIdentity(proj)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { delay: Math.min(index, 8) * 0.03 } }} className="group">
+                                        <motion.div key={favoriteIdentity(proj)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { delay: Math.min(index, 8) * 0.03 } }} className="group relative">
+                                            {<button type="button" onClick={() => void unlike(proj)} aria-label={`Descurtir ${proj.name}`} title="Descurtir" className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-red-500 transition-transform active:scale-90"><Heart className="h-4 w-4 fill-current" /></button>}
                                             <button type="button" onClick={() => setQuickView({ id: proj.id, source: proj.catalog_source === "marketplace_templates" ? "marketplace_template" : "project" })} className="block w-full cursor-pointer text-left">
                                             <div className="aspect-[16/10] overflow-hidden rounded-xl border border-surface-border bg-foreground/[0.03] transition-colors group-hover:border-foreground/25">
                                                 {proj.cover_url ? (

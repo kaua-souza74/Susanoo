@@ -8,7 +8,8 @@ export async function POST(request: Request) {
     const { user, service } = await authenticateAttachmentRequest(request);
     const body = await request.json();
     const message = await assertMessageAccess(service, user, body?.message_id);
-    if (message.user_id !== user.id && !isUserAdmin(user)) return Response.json({ error: "Você não pode excluir esta mensagem." }, { status: 403 });
+    // Só a equipe apaga mensagens (moderação); cliente e desenvolvedor não, para ninguém perder o histórico.
+    if (!isUserAdmin(user)) return Response.json({ error: "Mensagens não podem ser apagadas." }, { status: 403 });
     const { data: attachments, error: attachmentError } = await service.from("message_attachments")
       .select("bucket,storage_path").eq("message_id", message.id);
     if (attachmentError) throw new Error(`Could not load message attachments: ${attachmentError.message}`);

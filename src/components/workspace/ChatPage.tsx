@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect, react-hooks/immutability, prefer-const */
 "use client";
+import { RichText, plainText } from "@/components/chat/RichText";
 import { ProgressiveImage } from "@/components/ui/progressive-image";
 import { PageSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState, useRef, Suspense } from "react";
@@ -39,7 +40,7 @@ const GROUP_WINDOW_MS = 5 * 60 * 1000;
 
 function previewText(content: string | null | undefined) {
     const { text } = parseLegacyChatImages(content || "");
-    const clean = (legacyChatImageUrl(content || "") ? "" : text).replace(/\s+/g, " ").trim();
+    const clean = plainText(legacyChatImageUrl(content || "") ? "" : text).replace(/\s+/g, " ").trim();
     return clean || "Imagem";
 }
 
@@ -73,13 +74,15 @@ function ChatPageContent() {
     const initDevId = searchParams.get('devId');
     const initDevName = searchParams.get('devName');
     const initChatId = searchParams.get('chatId');
+    // Mensagem pronta vinda de outra tela (ex.: pedido de dados nas Configurações): só falta apertar Enter.
+    const initMessage = (searchParams.get('message') ?? '').slice(0, 500);
 
     const [user, setUser] = useState<any>(null);
     const [profile, setProfile] = useState<any>(null);
     const [channels, setChannels] = useState<any[]>([]);
     const [activeChannel, setActiveChannel] = useState<any>(null);
     const [messages, setMessages] = useState<Message[]>([]);
-    const [content, setContent] = useState("");
+    const [content, setContent] = useState(initMessage);
     const [loading, setLoading] = useState(true);
     const [showOnboarding, setShowOnboarding] = useState(false);
     const [newName, setNewName] = useState("");
@@ -1033,12 +1036,12 @@ function ChatPageContent() {
                                                         )}
 
                                                         {hasText && (
-                                                            <p className="whitespace-pre-wrap break-words text-[14px] leading-[1.5]">
-                                                                {text}
+                                                            <div className="whitespace-pre-wrap break-words text-[14px] leading-[1.5]">
+                                                                <RichText text={text} />
                                                                 <span className={`ml-2 inline-flex translate-y-0.5 items-center gap-0.5 align-baseline text-[10px] tabular-nums ${isMe ? 'text-white/65' : 'text-foreground/55'}`}>
                                                                     {time}{receipt}
                                                                 </span>
-                                                            </p>
+                                                            </div>
                                                         )}
 
                                                         {mediaOnly && (
@@ -1048,12 +1051,10 @@ function ChatPageContent() {
                                                         )}
                                                     </div>
 
-                                                    {isMe && (
+                                                    {/* Mensagens não podem ser apagadas, para nenhuma das partes perder o assunto; editar continua. */}
+                                                    {isMe && hasText && (
                                                         <div className="flex shrink-0 gap-0.5 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
-                                                            {hasText && (
-                                                                <button type="button" onClick={() => { setEditingMessage(msg); setContent(msg.content || ""); messageInputRef.current?.focus(); }} className="rounded-md px-1.5 py-1 text-[11px] text-foreground/60 hover:bg-foreground/5 hover:text-foreground">Editar</button>
-                                                            )}
-                                                            <button type="button" onClick={() => setMessageToDelete(msg)} className="rounded-md px-1.5 py-1 text-[11px] text-foreground/60 hover:bg-red-500/10 hover:text-red-500">Apagar</button>
+                                                            <button type="button" onClick={() => { setEditingMessage(msg); setContent(msg.content || ""); messageInputRef.current?.focus(); }} className="rounded-md px-1.5 py-1 text-[11px] text-foreground/60 hover:bg-foreground/5 hover:text-foreground">Editar</button>
                                                         </div>
                                                     )}
                                                 </div>

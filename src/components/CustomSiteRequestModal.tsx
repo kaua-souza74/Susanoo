@@ -10,7 +10,9 @@ import { DatePicker, toIsoDate } from "@/components/ui/date-picker";
 
 type Developer = { id: string; name: string | null; avatar_url: string | null; skills: string[] | null };
 
-const BUDGET_OPTIONS = ["A definir", "Até R$ 1.500", "R$ 1.500 a R$ 3.000", "R$ 3.000 a R$ 6.000", "Acima de R$ 6.000"];
+// A Susanoo começa em R$ 200; "Outro valor" deixa o cliente digitar o orçamento que tem.
+const BUDGET_OPTIONS = ["A definir", "Até R$ 500", "Até R$ 1.000", "Até R$ 1.500", "Até R$ 2.000", "Até R$ 3.000", "Acima de R$ 3.000", "Outro valor"];
+const MIN_BUDGET = 200;
 const MIN_DEADLINE_DAYS = 7;
 const minDeadline = () => { const date = new Date(); date.setDate(date.getDate() + MIN_DEADLINE_DAYS); return toIsoDate(date); };
 const normalizeSearch = (value: string) =>
@@ -29,6 +31,7 @@ export function CustomSiteRequestModal({ open, onClose }: { open: boolean; onClo
   const [description, setDescription] = useState("");
   const [requirements, setRequirements] = useState("");
   const [budgetRange, setBudgetRange] = useState("");
+  const [customBudget, setCustomBudget] = useState("");
   const [deadline, setDeadline] = useState("");
   const [referenceUrl, setReferenceUrl] = useState("");
   const [developerMenuOpen, setDeveloperMenuOpen] = useState(false);
@@ -97,6 +100,14 @@ export function CustomSiteRequestModal({ open, onClose }: { open: boolean; onClo
     }
     setSubmitting(true);
     setErrorMessage(null);
+    const customValue = Number(customBudget.replace(/\D/g, ""));
+    if (budgetRange === "Outro valor" && (!Number.isFinite(customValue) || customValue < MIN_BUDGET)) {
+      setErrorMessage(`Digite um orçamento a partir de R$ ${MIN_BUDGET}.`);
+      setSubmitting(false);
+      return;
+    }
+    const budgetLabel = budgetRange === "Outro valor" ? `Orçamento de ${customValue.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 })}` : budgetRange;
+
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
       setErrorMessage("Sua sessão expirou. Entre novamente para enviar o pedido.");
@@ -110,7 +121,7 @@ export function CustomSiteRequestModal({ open, onClose }: { open: boolean; onClo
       business_type: businessType.trim(),
       description: description.trim(),
       requirements: requirements.trim() || null,
-      budget_range: budgetRange || null,
+      budget_range: budgetLabel || null,
       desired_deadline: deadline || null,
       reference_url: referenceUrl.trim() || null,
       assignment_type: assignmentType,
@@ -213,6 +224,9 @@ export function CustomSiteRequestModal({ open, onClose }: { open: boolean; onClo
                       <AnimatePresence>{budgetMenuOpen ? <motion.div initial={{ opacity: 0, y: 6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 4, scale: 0.98 }} role="listbox" aria-label="Faixa de investimento" className="absolute bottom-full left-0 z-50 mb-2 w-full min-w-56 space-y-1 rounded-2xl border border-surface-border bg-surface p-2 shadow-2xl">{BUDGET_OPTIONS.map((option) => <button key={option} type="button" role="option" aria-selected={(budgetRange || "A definir") === option} onClick={() => { setBudgetRange(option === "A definir" ? "" : option); setBudgetMenuOpen(false); }} className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-bold transition-colors ${(budgetRange || "A definir") === option ? "bg-accent/10 text-accent" : "text-foreground/60 hover:bg-foreground/5 hover:text-foreground"}`}><span>{option}</span>{(budgetRange || "A definir") === option ? <Check className="h-3.5 w-3.5" /> : null}</button>)}</motion.div> : null}</AnimatePresence>
                     </div>
                   </Field>
+                  {budgetRange === "Outro valor" ? (
+                    <Field label="Seu orçamento (R$)"><input type="text" inputMode="numeric" value={customBudget} onChange={(event) => setCustomBudget(event.target.value.replace(/\D/g, "").slice(0, 7))} placeholder={`A partir de ${MIN_BUDGET}`} className="field-input" /></Field>
+                  ) : null}
                   <Field label="Prazo desejado"><DatePicker value={deadline} onChange={setDeadline} min={minDeadline()} placeholder="Mín. 7 dias" /></Field>
                   <Field label="Site de referência"><input type="url" value={referenceUrl} onChange={(event) => setReferenceUrl(event.target.value)} placeholder="https://..." className="field-input" /></Field>
                 </div>

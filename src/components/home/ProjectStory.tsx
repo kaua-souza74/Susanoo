@@ -29,7 +29,7 @@ function Chat({ name, segment }: SiteProps) {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: index * 0.12, duration: 0.45, ease: EASE }}
-          className={`max-w-[82%] rounded-3xl px-5 py-3 text-[15px] leading-snug md:text-lg ${mine ? "self-end rounded-br-md bg-[#6531e0] text-white" : "self-start rounded-bl-md bg-foreground/10 text-foreground"}`}
+          className={`max-w-[82%] rounded-3xl px-5 py-3 text-[15px] leading-snug md:text-lg ${mine ? "self-end rounded-br-md bg-[#7c3aed] text-white" : "self-start rounded-bl-md bg-foreground/10 text-foreground"}`}
         >
           {text}
         </motion.li>

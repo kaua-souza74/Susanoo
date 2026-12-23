@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { ArrowUpRight, Ban, Calendar, Check, Clock, Copy, ExternalLink, FolderKanban, Mail, MessageSquareText, RefreshCw, Search, ShieldCheck, Trash2, UserPlus, Users, X } from "lucide-react";
+import { ArrowUpRight, Ban, Calendar, Download, Check, Clock, Copy, ExternalLink, FolderKanban, Mail, MessageSquareText, RefreshCw, Search, ShieldCheck, Trash2, UserPlus, Users, X } from "lucide-react";
 import { AiSummaryCard } from "@/components/AiSummaryCard";
 import { PageSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { CountUp, SpotlightCard } from "@/components/dev-home/effects";
@@ -359,6 +359,7 @@ function AccountActions({ client, onChanged }: { client: Client; onChanged: (sta
       <h3 className="text-sm font-medium">Conta</h3>
       <p className="mt-1 text-xs leading-relaxed text-foreground/60">
         {status === "deactivated" ? "Desativada: a pessoa não consegue entrar. Os dados continuam guardados." : "Ativa. Desativar bloqueia o login e guarda tudo; dá para reativar depois."}
+        {" "}"Baixar dados" gera o arquivo para enviar à pessoa pelo chat quando ela pedir os dados dela.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {status === "deactivated" ? (
@@ -366,6 +367,7 @@ function AccountActions({ client, onChanged }: { client: Client; onChanged: (sta
         ) : (
           <button type="button" disabled={busy} onClick={() => void run("deactivate")} className="inline-flex h-9 items-center gap-2 rounded-lg border border-surface-border px-3 text-sm hover:bg-foreground/[0.05] disabled:opacity-50"><Ban className="h-4 w-4" /> Desativar</button>
         )}
+        <a href={`/api/admin/clients/${client.id}/export`} download className="inline-flex h-9 items-center gap-2 rounded-lg border border-surface-border px-3 text-sm hover:bg-foreground/[0.05]"><Download className="h-4 w-4" /> Baixar dados</a>
         {!confirming && <button type="button" disabled={busy} onClick={() => setConfirming(true)} className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-red-600 hover:bg-red-500/10 disabled:opacity-50 dark:text-red-400"><Trash2 className="h-4 w-4" /> Excluir conta</button>}
       </div>
       {confirming && (

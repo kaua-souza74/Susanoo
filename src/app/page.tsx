@@ -172,7 +172,7 @@ function Paths(site: SiteProps) {
               key={path.title}
               onPointerEnter={(event) => { if (event.pointerType === "mouse") setActive(index); }}
               onFocus={() => setActive(index)}
-              className={`flex min-w-0 flex-col overflow-hidden rounded-3xl ${index === 0 ? "bg-[#6531e0] text-white" : "bg-foreground text-background"}`}
+              className={`flex min-w-0 flex-col overflow-hidden rounded-3xl ${index === 0 ? "bg-[#7c3aed] text-white" : "bg-foreground text-background"}`}
             >
               <div className="p-7 md:min-h-80 md:p-10">
                 <h3 className="font-display text-3xl font-bold tracking-[-0.03em] md:text-5xl">{path.title}</h3>

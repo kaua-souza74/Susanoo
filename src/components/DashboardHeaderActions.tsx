@@ -1,5 +1,6 @@
 "use client";
 
+import { RichText, plainText } from "@/components/chat/RichText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bell, Check, RefreshCw, ShoppingCart } from "lucide-react";
@@ -254,9 +255,9 @@ export function DashboardHeaderActions({ showCart = true }: { showCart?: boolean
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className={`truncate text-xs font-bold ${notification.read ? "text-foreground" : "text-accent"}`}>
-                          {notification.title}
+                          {plainText(notification.title)}
                         </p>
-                        <p className="mt-1 text-[11px] leading-relaxed text-foreground/70">{notification.content}</p>
+                        <div className="mt-1 text-[11px] leading-relaxed text-foreground/70"><RichText text={notification.content} /></div>
                       </div>
                       {!notification.read ? (
                         <button
