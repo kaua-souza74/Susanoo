@@ -1,7 +1,7 @@
 "use client";
 
 import { ProgressiveImage } from "@/components/ui/progressive-image";
-import { useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import type { User as AuthUser } from "@supabase/supabase-js";
 import { PageSkeleton } from "@/components/ui/skeleton";
@@ -25,6 +25,19 @@ export default function SettingsPage() {
     const { theme, toggleTheme } = useTheme();
     const [deleteOpen, setDeleteOpen] = useState(false);
     const device = useMemo(() => describeDevice(typeof navigator === "undefined" ? "" : navigator.userAgent), []);
+    // Outros aparelhos conectados na mesma conta.
+    type OtherSession = { id: string; user_agent: string | null; created_at: string; last_active: string; is_current: boolean };
+    const [otherSessions, setOtherSessions] = useState<OtherSession[]>([]);
+    const loadSessions = useCallback(async () => {
+        const { data, error } = await supabase.rpc("list_my_sessions");
+        if (!error && Array.isArray(data)) setOtherSessions((data as OtherSession[]).filter((session) => !session.is_current));
+    }, []);
+    useEffect(() => { queueMicrotask(() => void loadSessions()); }, [loadSessions]);
+    const revokeSession = async (id: string) => {
+        setOtherSessions((list) => list.filter((session) => session.id !== id));
+        const { error } = await supabase.rpc("revoke_my_session", { p_session: id });
+        if (error) void loadSessions();
+    };
 
     // Form Profile State
     const [formData, setFormData] = useState({
@@ -381,6 +394,23 @@ export default function SettingsPage() {
                                         <LogOut className="h-3.5 w-3.5" /> Sair
                                     </button>
                                 </div>
+                                {otherSessions.map((session) => {
+                                    const other = describeDevice(session.user_agent ?? "");
+                                    return (
+                                        <div key={session.id} className="mt-3 flex items-center gap-4 rounded-2xl p-4 ring-1 ring-surface-border">
+                                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-foreground/[0.06] text-foreground/70">
+                                                {other.mobile ? <Smartphone className="h-5 w-5" /> : <Monitor className="h-5 w-5" />}
+                                            </span>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-sm font-medium">{session.user_agent ? other.label : "Outro aparelho"}</p>
+                                                <p className="mt-0.5 text-xs text-foreground/55">Ativo em {fmtTime(session.last_active)} · entrou em {fmtTime(session.created_at)}</p>
+                                            </div>
+                                            <button onClick={() => void revokeSession(session.id)} className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] text-foreground/75 ring-1 ring-surface-border transition-colors hover:bg-foreground/5 hover:text-foreground">
+                                                <LogOut className="h-3.5 w-3.5" /> Desconectar
+                                            </button>
+                                        </div>
+                                    );
+                                })}
                                 <div className="mt-3 flex flex-col gap-3 rounded-2xl p-4 ring-1 ring-red-500/15 sm:flex-row sm:items-center sm:justify-between">
                                     <div>
                                         <p className="text-sm font-medium">Sair de todos os dispositivos</p>
@@ -469,7 +499,7 @@ export default function SettingsPage() {
                                 <SectionHead title="Seus dados" desc="Pedidos sobre seus dados pessoais (LGPD)." />
                                 <div className="divide-y divide-surface-border">
                                     <Row title="Exportar dados" desc="Peça uma cópia dos seus dados. A equipe responde pelo chat.">
-                                        <button onClick={() => router.push("/chat")} className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] ring-1 ring-surface-border transition-colors hover:bg-foreground/5">Solicitar <ArrowUpRight className="h-3 w-3" /></button>
+                                        <button onClick={() => router.push(`/chat?message=${encodeURIComponent("Olá! Quero receber uma cópia dos meus dados pessoais (LGPD).")}`)} className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] ring-1 ring-surface-border transition-colors hover:bg-foreground/5">Solicitar <ArrowUpRight className="h-3 w-3" /></button>
                                     </Row>
                                     <Row title="Excluir conta" desc="Desativa a conta na hora. Você tem 30 dias para desistir antes de os dados serem apagados.">
                                         <button onClick={() => setDeleteOpen(true)} className="flex h-8 items-center rounded-lg px-3 text-[13px] text-red-400 ring-1 ring-red-500/30 transition-colors hover:bg-red-500/10">Excluir conta</button>

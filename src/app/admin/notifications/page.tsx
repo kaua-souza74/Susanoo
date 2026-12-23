@@ -1,4 +1,5 @@
 "use client";
+import { RichText } from "@/components/chat/RichText";
 import { StatusSelect } from "@/components/ui/status-select";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -193,7 +194,7 @@ export default function AdminNotifications() {
                                                             <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
                                                         )}
                                                     </h3>
-                                                    <p className="text-xs text-foreground/60 mt-1 leading-relaxed">{notif.content}</p>
+                                                    <div className="text-xs text-foreground/60 mt-1 leading-relaxed"><RichText text={notif.content} /></div>
                                                     {notif.type === "marketplace_submission" && <Link href="/admin/marketplace" className="mt-2 inline-flex text-xs font-bold text-accent hover:underline">Abrir moderação do Marketplace</Link>}
                                                     {notif.type === "payout_request" && <Link href="/admin/payouts" className="mt-2 inline-flex text-xs font-bold text-accent hover:underline">Abrir repasses</Link>}
                                                     <span className="text-[10px] text-foreground/30 font-medium block mt-2">

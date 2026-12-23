@@ -31,18 +31,17 @@ type MotionPreferences = {
 };
 
 const MotionPreferencesContext = createContext<MotionPreferences>({
-  mode: "performance", setMode: () => {}, reduceMotion: true, lite: true, setReduceMotion: () => {},
+  mode: "full", setMode: () => {}, reduceMotion: false, lite: false, setReduceMotion: () => {},
 });
 
 const isMode = (v: unknown): v is PerformanceMode => v === "full" || v === "balanced" || v === "performance";
 
 export function MotionPreferencesProvider({ children }: { children: React.ReactNode }) {
-  // Começa leve até ler a preferência, para não piscar animações em quem escolheu Desempenho.
-  const [mode, setModeState] = useState<PerformanceMode>("performance");
+  // O padrão é sempre o modo Completo; Desempenho só quando a pessoa escolhe.
+  const [mode, setModeState] = useState<PerformanceMode>("full");
   const explicit = useRef(false);
 
   useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     let stored: string | null = null;
     let legacy: string | null = null;
     try { stored = localStorage.getItem(STORAGE_KEY); legacy = localStorage.getItem(LEGACY_KEY); } catch { /* sem storage: segue o sistema */ }
@@ -50,12 +49,8 @@ export function MotionPreferencesProvider({ children }: { children: React.ReactN
     let initial: PerformanceMode;
     if (isMode(stored)) { explicit.current = true; initial = stored; }
     else if (legacy === "true" || legacy === "false") { explicit.current = true; initial = legacy === "true" ? "performance" : "full"; }
-    else { explicit.current = false; initial = media.matches ? "performance" : "full"; }
-    queueMicrotask(() => setModeState(initial));
-
-    const sync = (e: MediaQueryListEvent) => { if (!explicit.current) setModeState(e.matches ? "performance" : "full"); };
-    media.addEventListener("change", sync);
-    return () => media.removeEventListener("change", sync);
+    else { explicit.current = false; initial = "full"; }
+    if (initial !== "full") queueMicrotask(() => setModeState(initial));
   }, []);
 
   useEffect(() => {

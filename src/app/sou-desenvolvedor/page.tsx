@@ -43,8 +43,8 @@ function ProfileDemo() {
           ))}
         </div>
       </div>
-      <div className="rotate-2 rounded-3xl bg-[#6531e0] p-8 text-white md:p-10">
-        <span className="flex h-20 w-20 items-center justify-center rounded-full bg-white font-display text-3xl font-bold text-[#6531e0]">{initials}</span>
+      <div className="rotate-2 rounded-3xl bg-[#7c3aed] p-8 text-white md:p-10">
+        <span className="flex h-20 w-20 items-center justify-center rounded-full bg-white font-display text-3xl font-bold text-[#7c3aed]">{initials}</span>
         <p className="mt-16 font-display text-4xl font-bold leading-none tracking-[-0.03em] [overflow-wrap:anywhere] md:text-5xl">{name.trim() || "Seu nome"}</p>
         <div className="mt-5 flex min-h-16 flex-wrap content-start gap-x-4 gap-y-1 text-lg">
           {skills.length ? skills.map((skill) => (

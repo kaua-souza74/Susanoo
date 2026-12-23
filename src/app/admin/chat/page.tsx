@@ -1,4 +1,5 @@
 "use client";
+import { RichText } from "@/components/chat/RichText";
 import { ProgressiveImage } from "@/components/ui/progressive-image";
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/lib/supabase";
@@ -872,7 +873,7 @@ export default function AdminTeamsChat() {
                                                            {directImageUrl ? (
                                                                <ProgressiveImage src={directImageUrl} alt="Imagem" referrerPolicy="no-referrer" onClick={() => window.open(directImageUrl, "_blank", "noopener,noreferrer")} className="rounded-xl max-w-full max-h-72 object-cover cursor-pointer hover:scale-[1.02] transition-transform mb-2" />
                                                            ) : (
-                                                               cleanText ? <p className="text-sm font-medium leading-relaxed whitespace-pre-wrap">{cleanText}</p> : null
+                                                               cleanText ? <div className="text-sm font-medium leading-relaxed whitespace-pre-wrap"><RichText text={cleanText} /></div> : null
                                                            )}
                                                        </>
                                                    );
