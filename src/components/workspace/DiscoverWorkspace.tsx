@@ -293,7 +293,16 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
                 tags: [],
                 technologies: [],
               }));
-              setProjects([...commercialProducts, ...publicPortfolioProjects]);
+              // Modelos de quem tem selo (Verificado ou Equipe Susanoo) aparecem primeiro, sem mudar a ordem entre os demais.
+              const sellerIds = [...new Set(commercialProducts.map((product: { dev_id?: string | null }) => product.dev_id).filter(Boolean))] as string[];
+              const boosted = new Set<string>();
+              if (sellerIds.length) {
+                const { data: sellerRows } = await supabase.from("public_profiles").select("id,verified,team_member").in("id", sellerIds);
+                for (const row of sellerRows ?? []) if (row.verified || row.team_member) boosted.add(String(row.id));
+              }
+              const rank = (product: { dev_id?: string | null }) => (product.dev_id && boosted.has(product.dev_id) ? 0 : 1);
+              const orderedProducts = commercialProducts.map((product, index) => ({ product, index })).sort((a, b) => rank(a.product) - rank(b.product) || a.index - b.index).map(({ product }) => product);
+              setProjects([...orderedProducts, ...publicPortfolioProjects]);
               setCatalogError(null);
               return;
             }
@@ -495,6 +504,7 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
 
     const getOriginCount = (originKey: string) => {
       if (originKey === "all") return projects.length;
+      if (originKey === "curtidos") return projects.filter(p => likedProjectIds.includes(favoriteIdentity(p))).length;
       return projects.filter(p => {
         const isSusanoo = p.is_official === true || p.created_by_susanoo === true || !p.developer_id;
         if (originKey === "susanoo") return isSusanoo;
@@ -557,6 +567,7 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
        let matchOrigin = true;
        if (selectedOrigin === "susanoo") matchOrigin = isSusanoo;
        if (selectedOrigin === "comunidade") matchOrigin = !isSusanoo;
+       if (selectedOrigin === "curtidos") matchOrigin = likedProjectIds.includes(favoriteIdentity(proj));
 
        const matchType = matchProjectCommerceType(proj, selectedType);
 
@@ -712,6 +723,7 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
                               { key: "all", label: "Todas", count: getOriginCount("all") },
                               { key: "susanoo", label: "Por Susanoo", count: getOriginCount("susanoo") },
                               { key: "comunidade", label: "Comunidade", count: getOriginCount("comunidade") },
+                              { key: "curtidos", label: "Curtidos", count: getOriginCount("curtidos") },
                             ].map((tab) => {
                               const isActive = selectedOrigin === tab.key;
                               return (

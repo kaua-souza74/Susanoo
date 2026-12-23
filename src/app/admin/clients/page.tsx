@@ -310,6 +310,7 @@ export default function AdminClients() {
                     )}
                   </section>
                   <Link href="/admin/deploy" className="inline-flex items-center gap-1 text-xs text-foreground/60 hover:text-foreground">Abrir Publicação <ArrowUpRight className="h-3 w-3" /></Link>
+                  <BadgeActions key={`b-${selected.id}`} clientId={selected.id} />
                   {selected.role !== "admin" && <AccountActions key={selected.id} client={selected} onChanged={(status) => { setSelected({ ...selected, account_status: status }); setClients((list) => list.map((c) => (c.id === selected.id ? { ...c, account_status: status } : c))); }} />}
                 </div>
               </motion.aside>
@@ -322,6 +323,51 @@ export default function AdminClients() {
 }
 
 /** Desativar bloqueia o login e guarda tudo. Excluir apaga os dados pessoais e mantém compras e pagamentos. */
+type BadgeState = { verified: boolean; team_member: boolean; eligible: boolean; criteria: { sales: number; rating: number; reviews: number; refunds_90d: number; account_days: number; profile_complete: boolean } };
+
+/** Selos do perfil: mostra os critérios do Verificado e deixa a equipe dar ou tirar. */
+function BadgeActions({ clientId }: { clientId: string }) {
+  const [state, setState] = useState<BadgeState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/admin/clients/${clientId}/badges`).then((r) => r.json()).then((json) => { if (active && !json.error) setState(json); }).catch(() => {});
+    return () => { active = false; };
+  }, [clientId]);
+  const toggle = async (key: "verified" | "team_member") => {
+    if (!state) return;
+    setBusy(true); setError(null);
+    const res = await fetch(`/api/admin/clients/${clientId}/badges`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [key]: !state[key] }) });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok) setState({ ...state, [key]: !state[key] }); else setError(json.error || "Não foi possível salvar.");
+    setBusy(false);
+  };
+  if (!state) return null;
+  const c = state.criteria;
+  const rows: Array<[string, boolean]> = [
+    [`${c.sales} de 5 vendas`, c.sales >= 5],
+    [`Nota ${c.rating.toFixed(1)} (mín. 4,5) com ${c.reviews} de 3 avaliações`, c.rating >= 4.5 && c.reviews >= 3],
+    [`${c.refunds_90d} reembolso(s) em 90 dias`, c.refunds_90d === 0],
+    [`Conta com ${c.account_days} de 30 dias`, c.account_days >= 30],
+    ["Perfil com foto e descrição", c.profile_complete],
+  ];
+  return (
+    <div className="mt-6 rounded-xl border border-surface-border p-4">
+      <p className="text-sm font-medium">Selos</p>
+      <ul className="mt-2 space-y-1 text-xs">
+        {rows.map(([label, ok]) => <li key={label} className={ok ? "text-emerald-400" : "text-foreground/55"}>{ok ? "✓" : "○"} {label}</li>)}
+      </ul>
+      <p className="mt-2 text-xs text-foreground/55">{state.eligible ? "Cumpre todos os critérios do Verificado." : "Ainda não cumpre todos os critérios."} Verificado paga 8% de taxa em vez de 12%.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" disabled={busy} onClick={() => void toggle("verified")} className="h-9 rounded-lg border border-surface-border px-3 text-sm hover:bg-foreground/[0.05] disabled:opacity-50">{state.verified ? "Tirar Verificado" : "Dar Verificado"}</button>
+        <button type="button" disabled={busy} onClick={() => void toggle("team_member")} className="h-9 rounded-lg border border-surface-border px-3 text-sm hover:bg-foreground/[0.05] disabled:opacity-50">{state.team_member ? "Tirar Equipe Susanoo" : "Dar Equipe Susanoo"}</button>
+      </div>
+      {error ? <p role="alert" className="mt-2 text-xs text-red-400">{error}</p> : null}
+    </div>
+  );
+}
+
 function AccountActions({ client, onChanged }: { client: Client; onChanged: (status: AccountStatus) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

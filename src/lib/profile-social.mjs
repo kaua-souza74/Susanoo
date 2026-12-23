@@ -5,7 +5,7 @@ export const LIKED_TEMPLATE_SELECT = "template_id,template:marketplace_templates
 export const favoriteIdentity = (item) => item.catalog_source === "marketplace_templates" ? `template:${item.id}` : item.id;
 
 export const PUBLIC_DEVELOPER_SELECT =
-  "id,role,name,created_at,bio,location,avatar_url,skills,education,rating,reviews,verified";
+  "id,role,name,created_at,bio,location,avatar_url,skills,education,rating,reviews,verified,team_member";
 
 function isDeveloperRole(role) {
   const normalized = String(role ?? "").trim().toLocaleLowerCase();
@@ -86,13 +86,13 @@ export async function loadPublicDevelopers(client) {
   const { data, error } = await client
     .from("public_profiles")
     .select(PUBLIC_DEVELOPER_SELECT)
-    .or("role.ilike.developer,role.ilike.desenvolvedor")
+    .or("role.ilike.developer,role.ilike.desenvolvedor,team_member.is.true")
     .order("created_at", { ascending: false });
 
   if (error) throw new Error("Não foi possível carregar o diretório de profissionais.");
 
   return (data ?? [])
-    .filter((profile) => isDeveloperRole(profile.role))
+    .filter((profile) => profile.team_member || isDeveloperRole(profile.role))
     .map((profile) => ({
       id: profile.id,
       role: profile.role,
@@ -106,5 +106,6 @@ export async function loadPublicDevelopers(client) {
       rating: profile.rating,
       reviews: profile.reviews,
       verified: profile.verified,
+      team_member: Boolean(profile.team_member),
     }));
 }

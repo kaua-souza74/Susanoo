@@ -168,6 +168,11 @@ function platformFeeRate(): number {
   return Number.isFinite(raw) && raw >= 0 && raw <= 100 ? raw / 100 : 0.12;
 }
 
+function verifiedFeeRate(): number {
+  const raw = Number(process.env.MARKETPLACE_VERIFIED_FEE_PERCENT ?? "8");
+  return Number.isFinite(raw) && raw >= 0 && raw <= 100 ? raw / 100 : 0.08;
+}
+
 function deterministicUuid(namespaceHex: string, key: string, version: 5 | 8): string {
   const digest = createHash("sha1")
     .update(Buffer.concat([Buffer.from(namespaceHex.replaceAll("-", ""), "hex"), Buffer.from(key, "utf8")]))
@@ -204,9 +209,19 @@ export async function fulfillMarketplaceCartOrder(order: PaymentOrder): Promise<
   }
 
   const feeRate = platformFeeRate();
+  const sellerIds = [...new Set(items.map((item) => item.devId).filter((id): id is string => Boolean(id)))];
+  const sellers = new Map<string, { verified: boolean; team: boolean }>();
+  if (sellerIds.length) {
+    const { data: sellerRows, error: sellerError } = await supabase.from("profiles").select("id,verified,team_member").in("id", sellerIds);
+    if (sellerError) throw new MarketplaceCartError("Não foi possível conferir os vendedores do pedido.", 503);
+    for (const row of sellerRows ?? []) sellers.set(String(row.id), { verified: row.verified === true, team: row.team_member === true });
+  }
   const purchases = items.map((item) => {
-    // Site da equipe Susanoo (sem desenvolvedor): a Susanoo fica com 100%.
-    const fee = item.devId ? Math.round(item.amountInCents * feeRate) : item.amountInCents;
+    const seller = item.devId ? sellers.get(item.devId) : undefined;
+    // Equipe Susanoo (ou site sem desenvolvedor): a Susanoo fica com 100%.
+    // Verificado: taxa de 8%. Demais desenvolvedores: taxa padrão (12%).
+    const rate = seller?.verified ? verifiedFeeRate() : feeRate;
+    const fee = !item.devId || seller?.team ? item.amountInCents : Math.round(item.amountInCents * rate);
     return {
       payment_order_id: order.id,
       template_id: item.templateId,

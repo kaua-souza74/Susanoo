@@ -19,7 +19,7 @@ const STEPS = [
 
 function Cta({ children }: { children: string }) {
   return (
-    <Link href="/register?role=developer" className="group inline-flex h-14 w-fit items-center gap-2 rounded-full bg-foreground px-8 text-lg font-semibold text-background transition-transform duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+    <Link href="/candidatura" className="group inline-flex h-14 w-fit items-center gap-2 rounded-full bg-foreground px-8 text-lg font-semibold text-background transition-transform duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
       {children} <ArrowRight className="h-5 w-5 transition-transform duration-150 group-hover:translate-x-1" aria-hidden="true" />
     </Link>
   );
