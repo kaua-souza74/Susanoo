@@ -10,12 +10,12 @@ import { Wordmark } from "@/components/wordmark";
 
 const NAV_LINKS = [
   ["Como funciona", "/tutorial"],
-  ["Modelos", "/marketplace"],
+  ["Modelos", "/modelos"],
   ["Para desenvolvedores", "/sou-desenvolvedor"],
   ["Dúvidas", "/faq"],
 ] as const;
 
-const PUBLIC_PATHS = ["/", "/tutorial", "/faq", "/sou-desenvolvedor", "/termos", "/privacidade", "/acordo-desenvolvedor"];
+const PUBLIC_PATHS = ["/", "/tutorial", "/faq", "/sou-desenvolvedor", "/termos", "/modelos", "/privacidade", "/acordo-desenvolvedor"];
 
 /** `always` mostra a barra fora das páginas públicas (vitrine aberta para visitantes). */
 export function SiteNavbar({ always = false }: { always?: boolean }) {

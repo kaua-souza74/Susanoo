@@ -127,7 +127,7 @@ function Builder({ name, setName, segment, setSegment, palette, setPalette }: Si
                 ))}
               </div>
             </fieldset>
-            <div className="flex gap-1" role="group" aria-label="Tamanho da tela">
+            <div className="hidden gap-1 md:flex" role="group" aria-label="Tamanho da tela">
               {([[false, "Computador", Monitor], [true, "Celular", Smartphone]] as const).map(([value, label, Icon]) => (
                 <button key={label} type="button" aria-pressed={phone === value} onClick={() => setPhone(value)} className={`${choice} inline-flex items-center gap-2 text-foreground/65 hover:text-foreground aria-pressed:bg-foreground/10 aria-pressed:text-foreground`}>
                   <Icon className="h-4 w-4" aria-hidden="true" /> {label}
@@ -138,12 +138,12 @@ function Builder({ name, setName, segment, setSegment, palette, setPalette }: Si
 
           <div ref={ref} className="relative" style={{ perspective: 1400 }}>
             <motion.div style={{ rotateX, scale, transformOrigin: "50% 100%" }}>
-              {phone ? (
-                <motion.div key="phone" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.25 }} className="mx-auto aspect-[9/17] w-full max-w-[18rem] overflow-hidden rounded-[2.5rem] border-8 border-[#2a2a31] bg-white">
-                  <SitePreview name={name} segment={segment} palette={palette} phone />
-                </motion.div>
-              ) : (
-                <motion.div key="desktop" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.25 }}>
+              {/* No celular a prévia é sempre o celular; no computador dá para alternar. */}
+              <motion.div key={phone ? "phone" : "phone-mobile"} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.25 }} className={`${phone ? "" : "md:hidden"} mx-auto aspect-[9/17] w-full max-w-[16rem] overflow-hidden rounded-[2.5rem] border-8 border-[#2a2a31] bg-white sm:max-w-[18rem]`}>
+                <SitePreview name={name} segment={segment} palette={palette} phone />
+              </motion.div>
+              {!phone && (
+                <motion.div key="desktop" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.25 }} className="hidden md:block">
                   <BrowserFrame address={siteAddress(name)}><SitePreview name={name} segment={segment} palette={palette} /></BrowserFrame>
                 </motion.div>
               )}
@@ -156,7 +156,7 @@ function Builder({ name, setName, segment, setSegment, palette, setPalette }: Si
 }
 
 const PATHS = [
-  { title: "Modelo pronto", text: "Um site já desenhado. Você troca textos, fotos e cores e publica mais rápido.", cta: "Ver modelos", href: "/marketplace" },
+  { title: "Modelo pronto", text: "Um site já desenhado. Você troca textos, fotos e cores e publica mais rápido.", cta: "Ver modelos", href: "/modelos" },
   { title: "Sob medida", text: "Você conta o objetivo e recebe um plano com prazo e investimento. Prazo mínimo de 7 dias.", cta: "Pedir orçamento", href: CLIENT_SIGNUP },
 ] as const;
 

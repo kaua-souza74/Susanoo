@@ -755,9 +755,6 @@ function DiscoverHomeContent({ mode }: { mode: DiscoverMode }) {
                     {<motion.button
                       key="custom-site-request"
                       type="button"
-                      layout
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
                       onClick={() => { if (!isGuest) { setCustomRequestOpen(true); return; } rememberPostAuthPath('/marketplace?customRequest=1'); router.push('/login'); }}
                       className="group flex flex-col text-left"
                     >

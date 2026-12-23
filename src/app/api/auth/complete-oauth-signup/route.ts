@@ -65,6 +65,9 @@ export async function POST(request: Request) {
   if (profileError) {
     return NextResponse.json({ error: "Não foi possível consultar o perfil" }, { status: 500 });
   }
+  if (profile?.role === "admin") {
+    return NextResponse.json({ role: "admin", assigned: false });
+  }
   if (!profile || !isAccountRole(profile.role)) {
     return NextResponse.json({ error: "Perfil ainda não está disponível" }, { status: 409 });
   }

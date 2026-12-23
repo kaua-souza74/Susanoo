@@ -3,14 +3,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { ArrowUpRight, Calendar, Check, Clock, Copy, ExternalLink, FolderKanban, Mail, MessageSquareText, RefreshCw, Search, UserPlus, Users, X } from "lucide-react";
+import { ArrowUpRight, Ban, Calendar, Check, Clock, Copy, ExternalLink, FolderKanban, Mail, MessageSquareText, RefreshCw, Search, ShieldCheck, Trash2, UserPlus, Users, X } from "lucide-react";
 import { AiSummaryCard } from "@/components/AiSummaryCard";
 import { PageSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { CountUp, SpotlightCard } from "@/components/dev-home/effects";
 import { BarChart, type Point } from "@/components/dev-home/charts";
 import { PROJECT_STAGES, isProjectCancelled, projectStage } from "@/lib/project-stage";
 
-type Client = { id: string; name: string | null; email: string | null; role: string; created_at: string | null; avatar_url: string | null; verified?: boolean | null };
+type AccountStatus = "active" | "deactivated" | "deleted";
+type Client = { id: string; name: string | null; email: string | null; role: string; created_at: string | null; avatar_url: string | null; verified?: boolean | null; account_status?: AccountStatus };
 type ClientProject = {
   id: string; name: string; deploy_url: string | null; status: string | null;
   timeline_requested?: boolean; timeline_steps_count?: number;
@@ -217,7 +218,9 @@ export default function AdminClients() {
                       <span className="hidden truncate text-sm text-foreground/70 md:block">{c.email || "—"}</span>
                       <span className="hidden text-sm text-foreground/70 md:block" title={shortDate(c.created_at)}>{relative(c.created_at)}</span>
                       <span className="text-right">
-                        <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] ${roleOf(c.role).tone}`}>{roleOf(c.role).label}</span>
+                        {c.account_status === "deactivated" ? <span className="inline-flex rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-700 dark:text-amber-300">Desativada</span>
+                          : c.account_status === "deleted" ? <span className="inline-flex rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] text-red-600 dark:text-red-400">Excluída</span>
+                          : <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] ${roleOf(c.role).tone}`}>{roleOf(c.role).label}</span>}
                       </span>
                     </button>
                   </motion.li>
@@ -307,6 +310,7 @@ export default function AdminClients() {
                     )}
                   </section>
                   <Link href="/admin/deploy" className="inline-flex items-center gap-1 text-xs text-foreground/60 hover:text-foreground">Abrir Publicação <ArrowUpRight className="h-3 w-3" /></Link>
+                  {selected.role !== "admin" && <AccountActions key={selected.id} client={selected} onChanged={(status) => { setSelected({ ...selected, account_status: status }); setClients((list) => list.map((c) => (c.id === selected.id ? { ...c, account_status: status } : c))); }} />}
                 </div>
               </motion.aside>
             </>
@@ -314,5 +318,68 @@ export default function AdminClients() {
         </AnimatePresence>
       </div>
     </MotionConfig>
+  );
+}
+
+/** Desativar bloqueia o login e guarda tudo. Excluir apaga os dados pessoais e mantém compras e pagamentos. */
+function AccountActions({ client, onChanged }: { client: Client; onChanged: (status: AccountStatus) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [typed, setTyped] = useState("");
+  const status = client.account_status ?? "active";
+
+  const run = async (action: "deactivate" | "reactivate" | "delete") => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/clients/${client.id}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, confirm: action === "delete" ? typed.trim().toLowerCase() : undefined }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Não foi possível atualizar a conta.");
+      onChanged(action === "delete" ? "deleted" : action === "deactivate" ? "deactivated" : "active");
+      setConfirming(false);
+      setTyped("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível atualizar a conta.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (status === "deleted") {
+    return <p className="rounded-xl border border-surface-border p-4 text-sm text-foreground/60">Esta conta foi excluída. Os registros de compra e pagamento continuam guardados.</p>;
+  }
+
+  return (
+    <section className="rounded-xl border border-surface-border p-4">
+      <h3 className="text-sm font-medium">Conta</h3>
+      <p className="mt-1 text-xs leading-relaxed text-foreground/60">
+        {status === "deactivated" ? "Desativada: a pessoa não consegue entrar. Os dados continuam guardados." : "Ativa. Desativar bloqueia o login e guarda tudo; dá para reativar depois."}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {status === "deactivated" ? (
+          <button type="button" disabled={busy} onClick={() => void run("reactivate")} className="inline-flex h-9 items-center gap-2 rounded-lg border border-surface-border px-3 text-sm hover:bg-foreground/[0.05] disabled:opacity-50"><ShieldCheck className="h-4 w-4" /> Reativar</button>
+        ) : (
+          <button type="button" disabled={busy} onClick={() => void run("deactivate")} className="inline-flex h-9 items-center gap-2 rounded-lg border border-surface-border px-3 text-sm hover:bg-foreground/[0.05] disabled:opacity-50"><Ban className="h-4 w-4" /> Desativar</button>
+        )}
+        {!confirming && <button type="button" disabled={busy} onClick={() => setConfirming(true)} className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-red-600 hover:bg-red-500/10 disabled:opacity-50 dark:text-red-400"><Trash2 className="h-4 w-4" /> Excluir conta</button>}
+      </div>
+      {confirming && (
+        <div className="mt-3 rounded-lg border border-red-500/25 bg-red-500/5 p-3">
+          <p className="text-xs leading-relaxed text-foreground/75">Apaga nome, e-mail, foto e dados do perfil e bloqueia o login para sempre. Compras e pagamentos ficam guardados, sem identificar a pessoa. Não dá para desfazer.</p>
+          <label htmlFor="confirm-delete" className="mt-3 block text-xs text-foreground/65">Digite <strong>excluir</strong> para confirmar</label>
+          <input id="confirm-delete" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" className="mt-1 h-9 w-full rounded-lg border border-surface-border bg-background px-3 text-sm outline-none focus:border-red-500/60" />
+          <div className="mt-3 flex gap-2">
+            <button type="button" disabled={busy || typed.trim().toLowerCase() !== "excluir"} onClick={() => void run("delete")} className="inline-flex h-9 items-center gap-2 rounded-lg bg-red-600 px-3 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-40"><Trash2 className="h-4 w-4" /> Excluir de vez</button>
+            <button type="button" disabled={busy} onClick={() => { setConfirming(false); setTyped(""); }} className="h-9 rounded-lg px-3 text-sm text-foreground/65 hover:text-foreground">Cancelar</button>
+          </div>
+        </div>
+      )}
+      {error && <p role="alert" className="mt-3 text-xs text-red-600 dark:text-red-400">{error}</p>}
+    </section>
   );
 }

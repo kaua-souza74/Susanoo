@@ -3,7 +3,7 @@ import { listPublicTemplates, SITE_URL } from "@/lib/public-catalog";
 
 export const revalidate = 600;
 
-const STATIC_PAGES = ["", "/marketplace", "/sou-desenvolvedor", "/faq", "/tutorial", "/termos", "/privacidade", "/acordo-desenvolvedor"];
+const STATIC_PAGES = ["", "/modelos", "/marketplace", "/sou-desenvolvedor", "/faq", "/tutorial", "/termos", "/privacidade", "/acordo-desenvolvedor"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const templates = await listPublicTemplates();
