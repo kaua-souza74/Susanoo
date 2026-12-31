@@ -32,14 +32,16 @@ test("network failures are not described as invalid password and do not expose t
     assert.match(error.message,/conectar/); assert.doesNotMatch(error.message,/never-expose|senha/); return true;
   });
 });
-test("normal login handles trusted admin before querying profiles or checking onboarding", () => {
+test("normal login sends admins straight to the authenticator step, before reading profiles", () => {
   const source=readFileSync(new URL("../src/app/(auth)/login/page.tsx",import.meta.url),"utf8");
-  const branch=source.indexOf("if (user && isUserAdmin(user))");
+  const branch=source.indexOf("if (isUserAdmin(user))");
   const profile=source.indexOf('supabase.from("profiles")');
   assert.ok(branch>0 && profile>branch);
-  const admin=source.slice(branch,profile);
-  assert.match(admin,/await establishAdminSession/);
-  assert.match(admin,/window.location.assign\("\/admin"\)/);
-  assert.match(admin,/setStatus\("idle"\)/);
-  assert.match(admin,/return;/);
+  assert.match(source.slice(branch,profile),/window\.location\.assign\("\/admin\/login"\);\s*return;/);
+});
+test("admin entry has no password form and still requires aal2 before opening the panel", () => {
+  const source=readFileSync(new URL("../src/app/(admin-auth)/admin/login/page.tsx",import.meta.url),"utf8");
+  assert.doesNotMatch(source,/signInWithPassword|type="password"/);
+  assert.match(source,/if \(!session\) \{ window\.location\.replace\("\/login"\); return; \}/);
+  assert.match(source,/currentLevel === "aal2"\) \{\s*await establishAdminSession/);
 });

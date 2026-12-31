@@ -6,6 +6,7 @@ export interface CatalogTemplate {
   updated_at: string | null; specifications?: { label: string; val: string }[]; installments?: number | null;
 }
 export const PUBLIC_TEMPLATE_FIELDS: string;
+export const MIN_SITE_PRICE: number;
 export function parseCatalogPrice(value: unknown): number | null;
 export function parseSpecifications(value: string): { label: string; val: string }[];
 export function loadApprovedTemplates(client: SupabaseClient): Promise<{ data: CatalogTemplate[] | null; error: PostgrestError | null }>;

@@ -41,7 +41,7 @@ const SANDBOX_AMOUNT_IN_CENTS = 5_000;
 const CARD_MIN_AMOUNT_IN_CENTS = 50;
 const PIX_POLL_MS = 5_000;
 
-type RealPayment = { isSandbox: boolean; brickDiagnosticsEnabled: boolean };
+type RealPayment = { isSandbox: boolean; brickDiagnosticsEnabled: boolean; pixReceiverName: string | null };
 
 /**
  * Checkout do carrinho. Sem `payment` é a simulação local (sem cobrança);
@@ -360,6 +360,17 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
                         Você conclui o pagamento no ambiente seguro do <span className="font-medium text-[#00b1ea]">Mercado Pago</span>. A Susanoo não armazena dados de cartão.
                       </p>
                     </div>
+
+                    {payment && method === "pix" && (
+                      <div className="mt-3 flex items-start gap-3 rounded-2xl border border-surface-border bg-surface p-4">
+                        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
+                        <p className="text-[13px] leading-relaxed text-foreground/70">
+                          {payment.pixReceiverName
+                            ? <>No app do seu banco vai aparecer <strong className="font-medium text-foreground">{payment.pixReceiverName}</strong>, responsável pelos pagamentos da Susanoo.</>
+                            : "No app do seu banco vai aparecer o nome da pessoa responsável pelos pagamentos da Susanoo, e não “Susanoo”. Isso é esperado."}
+                        </p>
+                      </div>
+                    )}
 
                     {real && (!pixOrder || pixFailed) && <TermsCheckbox checked={acceptedTerms} onChange={setAcceptedTerms} />}
 

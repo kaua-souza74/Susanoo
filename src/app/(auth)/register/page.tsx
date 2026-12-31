@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useCaptcha } from "@/components/auth/use-captcha";
 import { supabase } from "@/lib/supabase";
+import { markPendingLoginMethod, saveLastLoginMethod } from "@/lib/last-login-method";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { AuthAlert, GitHubIcon, GoogleIcon, OtpInput, describeAuthError } from "@/components/auth/auth-ui";
 
@@ -67,6 +68,7 @@ function RegisterForm() {
     setInfoMessage(null);
     setOAuthLoading(provider);
     localStorage.setItem("susanoo_oauth_signup_role", role);
+    markPendingLoginMethod(provider);
 
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
@@ -131,6 +133,7 @@ function RegisterForm() {
   const finishRegistration = (userId: string) => {
     const accountType = role === "developer" ? "Desenvolvedor" : "Comércio";
     localStorage.setItem("susanoo_profile_type", accountType);
+    saveLastLoginMethod("password");
     localStorage.setItem("susanoo:" + userId + ":welcome-completed", "false");
     localStorage.setItem(
       "susanoo:" + userId + ":" + (role === "developer" ? "dev-profile" : "client-profile"),

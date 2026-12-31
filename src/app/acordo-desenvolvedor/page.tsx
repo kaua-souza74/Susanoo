@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function DeveloperAgreementPage() {
   return (
-    <LegalDocument title="Acordo de Desenvolvedor do Marketplace" summary="Regras para solicitar autorização e publicar produtos no marketplace Susanoo." updated="9 de dezembro de 2026" path="/acordo-desenvolvedor">
+    <LegalDocument title="Acordo de Desenvolvedor do Marketplace" summary="Regras para solicitar autorização e publicar produtos no marketplace Susanoo." updated="30 de dezembro de 2026" path="/acordo-desenvolvedor">
       <LegalSection title="1. Partes e alcance">
         <p>Este acordo é celebrado entre o desenvolvedor identificado na conta e <LegalOperator />. Ele se aplica à solicitação de autorização, ao envio de produtos e à manutenção de anúncios no marketplace. O operador deve preencher seus dados jurídicos e obter revisão profissional antes de usar este texto como contrato definitivo.</p>
       </LegalSection>
@@ -25,7 +25,8 @@ export default function DeveloperAgreementPage() {
         </ul>
       </LegalSection>
       <LegalSection title="4. Preço, pagamento e comissão">
-        <p>Preço, comissão da plataforma, repasse ao desenvolvedor, taxas, calendário de liquidação, tributos, cancelamentos e reembolsos devem ser apresentados de forma clara antes de cada oferta ou transação. A comissão pode depender da configuração comercial vigente; por isso, este acordo não fixa um percentual permanente. O checkout e os documentos da compra devem indicar as condições aplicáveis.</p>
+        <p>O desenvolvedor define o preço de cada produto, a partir de R$ 49,99. Sobre o preço pago pelo cliente, a Susanoo retém uma comissão de <strong>12%</strong>, e o desenvolvedor recebe 88%. Para desenvolvedores com o selo Verificado na data da venda, a comissão é de <strong>8%</strong>, e o desenvolvedor recebe 92%.</p>
+        <p>Uma mudança nesses percentuais será comunicada antes de valer e não altera vendas já realizadas. Prazos de liberação do repasse, tributos, cancelamentos e reembolsos devem ser apresentados de forma clara antes de cada oferta ou transação.</p>
       </LegalSection>
       <LegalSection title="5. Revisão, remoções e possibilidade de resposta">
         <p>A Susanoo pode retirar um anúncio do marketplace por motivo informado ao desenvolvedor, como violação deste acordo, risco de segurança, informação enganosa ou reclamação fundamentada. A retirada de um anúncio significa que ele deixa de ser exibido para novas compras; não apaga automaticamente a conta do desenvolvedor nem o trabalho ou projeto de um cliente.</p>

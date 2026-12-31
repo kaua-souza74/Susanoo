@@ -27,6 +27,10 @@ registerHooks({
     if (specifier === "@/lib/mercadopago/auth") {
       return { shortCircuit: true, url: "mock:mercadopago-auth" };
     }
+    // Estes testes usam o serviço de preço fixo; a regra de venda é coberta em minimum-price.test.mjs.
+    if (specifier === "@/lib/mercadopago/service-access") {
+      return { shortCircuit: true, url: "mock:service-access" };
+    }
     if (specifier === "@/lib/mercadopago/checkout-guard") {
       return { shortCircuit: true, url: "mock:checkout-guard" };
     }
@@ -53,6 +57,9 @@ registerHooks({
       return { format: "module", shortCircuit: true, source: `
         export async function prepareProviderCharge() { globalThis.__orderRouteMocks.guardCalls = (globalThis.__orderRouteMocks.guardCalls ?? 0) + 1; if (globalThis.__orderRouteMocks.guardError) throw globalThis.__orderRouteMocks.guardError; }
         export async function releaseRefusedCharge() {}` };
+    }
+    if (url === "mock:service-access") {
+      return { format: "module", shortCircuit: true, source: "export const canPurchaseService = () => true;" };
     }
     if (url === "mock:server-only") {
       return { format: "module", shortCircuit: true, source: "export {};" };

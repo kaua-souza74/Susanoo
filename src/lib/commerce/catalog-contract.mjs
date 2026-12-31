@@ -1,5 +1,8 @@
 export const PUBLIC_TEMPLATE_FIELDS = "id,dev_id,name,description,category,demo_url,delivery_type,price,tags,cover_images,status,created_at,updated_at";
 
+/** Preço mínimo de sites e projetos na Susanoo, em reais (pagamento único). */
+export const MIN_SITE_PRICE = 49.99;
+
 export function parseCatalogPrice(value) {
   if (typeof value !== "string") return null;
   const raw = value.trim();
