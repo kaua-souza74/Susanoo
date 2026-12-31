@@ -2,12 +2,15 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { ADMIN_NOTIFICATION_RECIPIENT_ID } from "@/lib/admin/notification-recipient";
 import { getAdminServiceClient, isValidUUID } from "@/lib/admin/server";
 import { isSameOriginRequest } from "@/lib/request-origin";
+import { runSecurityScan } from "@/lib/security-scan/scan-server";
 
 export const runtime = "nodejs";
+// A verificação de segurança roda depois da resposta, dentro deste limite.
+export const maxDuration = 60;
 
 const NOTIFICATION_NAMESPACE = "4f74a846-6b5a-4cd8-a688-fc7d7bb4f5aa";
 
@@ -81,6 +84,11 @@ export async function POST(request: NextRequest) {
         .select("id,dev_id,name,status").eq("id", templateId as string).eq("dev_id", authData.user.id).eq("status", "pending").maybeSingle();
       if (error) return json({ error: "Não foi possível confirmar o envio do site" }, 503);
       if (!template) return json({ error: "Site pendente não encontrado para esta conta" }, 404);
+
+      // Roda uma vez por envio: repetir o aviso não repete a verificação.
+      after(() => runSecurityScan(service, template.id).catch((scanError) => {
+        console.error(JSON.stringify({ route: "marketplace-notifications", stage: "scan_not_started", code: scanError?.code ?? "unknown" }));
+      }));
 
       const siteName = typeof template.name === "string" && template.name.trim() ? template.name.trim().slice(0, 160) : "Site sem título";
       eventKey = `template-submission:${template.id}`;

@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Check, Compass, LoaderCircle, PencilRuler, ShieldCheck, ShoppingBag, Star, Upload, UserRound } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { confirmPendingLoginMethod } from "@/lib/last-login-method";
 import { isUserAdmin } from "@/lib/admin/access";
 import { takePostAuthPath } from "@/lib/post-auth";
 import { getMarketplaceRoleDestination } from "@/lib/commerce/marketplace-route";
@@ -201,6 +202,7 @@ export default function WelcomePage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!active) return;
       if (!user) { router.replace(socialLoginFailed ? "/login?error=oauth" : "/login"); return; }
+      confirmPendingLoginMethod();
       if (isUserAdmin(user)) { router.replace("/admin"); return; }
 
       const pendingRole = localStorage.getItem("susanoo_oauth_signup_role");

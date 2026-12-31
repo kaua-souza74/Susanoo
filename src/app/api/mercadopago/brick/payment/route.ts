@@ -71,7 +71,7 @@ export async function POST(request: Request) {
     return errorResponse("Sessão inválida ou expirada.", 401);
   }
 
-  if (!canPurchaseService(body.serviceId, payer.userId)) {
+  if (!canPurchaseService(body.serviceId)) {
     return errorResponse("Serviço indisponível para esta conta.", 403);
   }
 
@@ -175,6 +175,8 @@ export async function POST(request: Request) {
                       type: body.paymentTypeId,
                       token: body.token,
                       installments: body.installments,
+                      // Nome que aparece na fatura do cartão.
+                      statement_descriptor: "SUSANOO",
                     },
                   },
                 ],

@@ -42,6 +42,10 @@ registerHooks({
     if (specifier === "@/lib/mercadopago/auth") {
       return { shortCircuit: true, url: "mock:brick-auth" };
     }
+    // Estes testes usam o serviço de preço fixo; a regra de venda é coberta em minimum-price.test.mjs.
+    if (specifier === "@/lib/mercadopago/service-access") {
+      return { shortCircuit: true, url: "mock:service-access" };
+    }
     if (specifier === "@/lib/mercadopago/checkout-guard") {
       return { shortCircuit: true, url: "mock:checkout-guard" };
     }
@@ -68,6 +72,9 @@ registerHooks({
       return { format: "module", shortCircuit: true, source: `
         export async function prepareProviderCharge() { globalThis.__brickRouteMocks.guardCalls = (globalThis.__brickRouteMocks.guardCalls ?? 0) + 1; if (globalThis.__brickRouteMocks.guardError) throw globalThis.__brickRouteMocks.guardError; }
         export async function releaseRefusedCharge() {}` };
+    }
+    if (url === "mock:service-access") {
+      return { format: "module", shortCircuit: true, source: "export const canPurchaseService = () => true;" };
     }
     if (url === "mock:server-only") {
       return { format: "module", shortCircuit: true, source: "export {};" };
@@ -313,6 +320,7 @@ test("amount adulterado é ignorado e preço sandbox permanece server-side", asy
     type: "credit_card",
     token: cardToken,
     installments: 1,
+    statement_descriptor: "SUSANOO",
   });
   assert.equal(providerInput.body.payer.email, "test@testuser.com");
   assert.equal(providerInput.body.payer.first_name, undefined);
@@ -371,6 +379,7 @@ test("Production ignora sandbox=true e usa preço real e email do Brick", async 
   const providerInput = globalThis.__brickRouteMocks.createInputs[0];
   assert.equal(providerInput.body.total_amount, "1499.00");
   assert.equal(providerInput.body.payer.email, "override@example.com");
+  assert.equal(providerInput.body.transactions.payments[0].payment_method.statement_descriptor, "SUSANOO");
 });
 
 test("Brick rejeita email de pagador inválido", async () => {

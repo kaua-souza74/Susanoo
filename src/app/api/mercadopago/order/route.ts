@@ -72,7 +72,7 @@ export async function POST(request: Request) {
     return errorResponse("Sessão inválida ou expirada.", 401);
   }
 
-  if (!canPurchaseService(body.serviceId, payer.userId)) {
+  if (!canPurchaseService(body.serviceId)) {
     return errorResponse("Serviço indisponível para esta conta.", 403);
   }
 

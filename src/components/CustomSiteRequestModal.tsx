@@ -7,12 +7,12 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Check, CheckCircle2, ChevronDown, Loader2, MessageCircle, Search, UserRound, Users, WandSparkles, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { DatePicker, toIsoDate } from "@/components/ui/date-picker";
+import { MIN_SITE_PRICE, parseCatalogPrice } from "@/lib/commerce/catalog-contract.mjs";
 
 type Developer = { id: string; name: string | null; avatar_url: string | null; skills: string[] | null };
 
-// A Susanoo começa em R$ 200; "Outro valor" deixa o cliente digitar o orçamento que tem.
-const BUDGET_OPTIONS = ["A definir", "Até R$ 500", "Até R$ 1.000", "Até R$ 1.500", "Até R$ 2.000", "Até R$ 3.000", "Acima de R$ 3.000", "Outro valor"];
-const MIN_BUDGET = 200;
+// A Susanoo começa em R$ 49,99; "Outro valor" deixa o cliente digitar o orçamento que tem.
+const BUDGET_OPTIONS = ["A definir", "De R$ 49,99 a R$ 200", "De R$ 200 a R$ 500", "De R$ 500 a R$ 1.000", "De R$ 1.000 a R$ 3.000", "Acima de R$ 3.000", "Outro valor"];
 const MIN_DEADLINE_DAYS = 7;
 const minDeadline = () => { const date = new Date(); date.setDate(date.getDate() + MIN_DEADLINE_DAYS); return toIsoDate(date); };
 const normalizeSearch = (value: string) =>
@@ -100,13 +100,13 @@ export function CustomSiteRequestModal({ open, onClose }: { open: boolean; onClo
     }
     setSubmitting(true);
     setErrorMessage(null);
-    const customValue = Number(customBudget.replace(/\D/g, ""));
-    if (budgetRange === "Outro valor" && (!Number.isFinite(customValue) || customValue < MIN_BUDGET)) {
-      setErrorMessage(`Digite um orçamento a partir de R$ ${MIN_BUDGET}.`);
+    const customValue = parseCatalogPrice(customBudget) ?? 0;
+    if (budgetRange === "Outro valor" && customValue < MIN_SITE_PRICE) {
+      setErrorMessage("Digite um orçamento a partir de R$ 49,99.");
       setSubmitting(false);
       return;
     }
-    const budgetLabel = budgetRange === "Outro valor" ? `Orçamento de ${customValue.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 })}` : budgetRange;
+    const budgetLabel = budgetRange === "Outro valor" ? `Orçamento de ${customValue.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}` : budgetRange;
 
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
@@ -225,7 +225,7 @@ export function CustomSiteRequestModal({ open, onClose }: { open: boolean; onClo
                     </div>
                   </Field>
                   {budgetRange === "Outro valor" ? (
-                    <Field label="Seu orçamento (R$)"><input type="text" inputMode="numeric" value={customBudget} onChange={(event) => setCustomBudget(event.target.value.replace(/\D/g, "").slice(0, 7))} placeholder={`A partir de ${MIN_BUDGET}`} className="field-input" /></Field>
+                    <Field label="Seu orçamento (R$)"><input type="text" inputMode="decimal" value={customBudget} onChange={(event) => setCustomBudget(event.target.value.replace(/[^0-9.,]/g, "").slice(0, 10))} placeholder="A partir de 49,99" className="field-input" /></Field>
                   ) : null}
                   <Field label="Prazo desejado"><DatePicker value={deadline} onChange={setDeadline} min={minDeadline()} placeholder="Mín. 7 dias" /></Field>
                   <Field label="Site de referência"><input type="url" value={referenceUrl} onChange={(event) => setReferenceUrl(event.target.value)} placeholder="https://..." className="field-input" /></Field>

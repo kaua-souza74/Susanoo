@@ -16,14 +16,14 @@ test("processamento server-side usa somente a credencial de Orders", () => {
 
 test("Card Brick usa a Public Key da mesma aplicação Orders", () => {
   const component = read("src/components/checkout/MercadoPagoCardBrick.tsx");
-  const checkout = read("src/app/checkout/checkout-experience.tsx");
+  const checkout = read("src/components/marketplace/MarketplaceSimulationCheckout.tsx");
   assert.match(component, /CardPayment/);
   assert.match(component, /NEXT_PUBLIC_MERCADO_PAGO_ORDERS_PUBLIC_KEY/);
   assert.doesNotMatch(component, /NEXT_PUBLIC_MERCADO_PAGO_BRICKS_PUBLIC_KEY/);
   assert.doesNotMatch(component, /NEXT_PUBLIC_MERCADO_PAGO_PUBLIC_KEY/);
-  assert.match(checkout, /paymentMethod === "card"/);
+  assert.match(checkout, /method === "card"/);
   assert.match(checkout, /<MercadoPagoCardBrick/);
-  assert.match(checkout, /isSandbox=\{service\.isSandbox\}/);
+  assert.match(checkout, /isSandbox=\{payment\.isSandbox\}/);
   assert.match(component, /\{isSandbox \? \(/);
 });
 
@@ -50,14 +50,14 @@ test("Card Brick separa owner autenticado dos dados do pagador aceitos por Order
 
 test("Card Brick transporta o Device ID somente para o endpoint de cartão", () => {
   const component = read("src/components/checkout/MercadoPagoCardBrick.tsx");
-  const checkout = read("src/app/checkout/checkout-experience.tsx");
+  const checkout = read("src/components/marketplace/MarketplaceSimulationCheckout.tsx");
   assert.match(component, /advancedFraudPrevention: true/);
   assert.match(component, /MP_DEVICE_SESSION_ID/);
   assert.match(component, /deviceSessionId:/);
   assert.doesNotMatch(component, /localStorage/);
   const pixSubmitBlock = checkout.slice(
     checkout.indexOf('fetch("/api/mercadopago/order"'),
-    checkout.indexOf("const startPolling"),
+    checkout.indexOf("const restoredScope"),
   );
   assert.doesNotMatch(
     pixSubmitBlock,
@@ -87,7 +87,7 @@ test("Card Brick cria nova tentativa explícita após rejeição e remonta para 
 
 test("Card Brick reconcilia resposta incerta por leitura autenticada e limitada", () => {
   const component = read("src/components/checkout/MercadoPagoCardBrick.tsx");
-  const checkout = read("src/app/checkout/checkout-experience.tsx");
+  const checkout = read("src/components/marketplace/MarketplaceSimulationCheckout.tsx");
   const polling = read("src/lib/mercadopago/card-attempt.ts");
   assert.match(component, /response\.status >= 500/);
   assert.match(component, /pollCardAttemptStatus/);
@@ -95,7 +95,7 @@ test("Card Brick reconcilia resposta incerta por leitura autenticada e limitada"
   assert.match(component, /brick\/payment\/attempt/);
   assert.match(component, /onStatusChange\?\./);
   assert.match(component, /onStatusChange\?\.\(null\)/);
-  assert.match(checkout, /cardStatus/);
+  assert.match(checkout, /onStatusChange=/);
   assert.match(polling, /maxAttempts = 8/);
   assert.doesNotMatch(polling, /method:\s*"POST"/);
 });

@@ -23,7 +23,7 @@ const heading = "font-display text-4xl font-bold leading-[1] tracking-[-0.035em]
 const FAQ = [
   {
     q: "Quanto custa um site?",
-    a: "Depende do modelo ou do projeto. Os valores começam em torno de R$ 200. No site sob medida, o valor final fica definido no plano que você aprova antes de começar.",
+    a: "Depende do modelo ou do projeto. Os valores começam em R$ 49,99, pagos uma vez. No site sob medida, o valor final fica definido no plano que você aprova antes de começar.",
   },
   {
     q: "Preciso ter domínio e hospedagem?",
@@ -36,6 +36,10 @@ const FAQ = [
   {
     q: "Como posso pagar?",
     a: "Você pode pagar por Pix ou cartão de crédito. A confirmação do Pix libera o projeto automaticamente. As opções disponíveis aparecem no checkout.",
+  },
+  {
+    q: "Vou ser atendido por uma pessoa?",
+    a: "Sim. Uma pessoa entende o que o seu negócio precisa, orienta as escolhas e responde no chat, do pedido até o site no ar.",
   },
   {
     q: "Como falo com quem está desenvolvendo meu site?",
@@ -68,7 +72,7 @@ function Hero({ name, setName }: { name: string; setName: (value: string) => voi
         </h1>
         <div className="hero-fade mt-8 grid grid-cols-1 gap-8 md:mt-12 md:grid-cols-[1fr_1.1fr] md:items-end" style={{ "--d": "320ms" } as CSSProperties}>
           <p className="max-w-md text-lg leading-relaxed text-white/80">
-            Escolha um modelo pronto ou peça um site sob medida. A Susanoo faz, e você acompanha cada etapa pelo painel.
+            Escolha um modelo pronto ou peça um site sob medida. Uma pessoa de verdade orienta você em cada etapa, e o painel mostra tudo.
           </p>
           <form onSubmit={(event) => { event.preventDefault(); document.getElementById("monte")?.scrollIntoView({ behavior: "smooth" }); }}>
             <label htmlFor="hero-name" className="mb-3 block font-medium">Como se chama o seu negócio?</label>
@@ -165,7 +169,7 @@ function Paths(site: SiteProps) {
   return (
     <section className="px-5 py-20 md:px-8 md:py-28">
       <div className="mx-auto max-w-7xl">
-        <h2 className={`${heading} max-w-3xl`}>Dois caminhos, os dois a partir de R$ 200.</h2>
+        <h2 className={`${heading} max-w-3xl`}>Dois caminhos, os dois a partir de R$ 49,99.</h2>
         <div className={`mt-12 grid gap-4 transition-[grid-template-columns] duration-500 ease-[cubic-bezier(0.77,0,0.175,1)] ${active === 0 ? "md:grid-cols-[1.6fr_1fr]" : "md:grid-cols-[1fr_1.6fr]"}`}>
           {PATHS.map((path, index) => (
             <article
@@ -209,7 +213,7 @@ export default function Home() {
       <section className="px-5 py-28 md:px-8 md:py-44">
         <LitText
           className="mx-auto max-w-5xl font-display text-3xl font-bold leading-[1.15] tracking-[-0.03em] md:text-6xl md:leading-[1.08]"
-          text="Você só paga depois de aprovar o que vai ser feito. O pagamento passa pelo Mercado Pago, no Pix ou no cartão. Você revisa antes de publicar e tem 7 dias de suporte depois da entrega."
+          text="Aqui, quem orienta você é gente. Você só paga depois de aprovar o que vai ser feito. O pagamento passa pelo Mercado Pago, no Pix ou no cartão. Você revisa antes de publicar e tem 7 dias de suporte depois da entrega."
         />
       </section>
 

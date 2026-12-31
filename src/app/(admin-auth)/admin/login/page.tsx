@@ -5,12 +5,11 @@ import { LoaderCircle, ShieldCheck } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { isUserAdmin } from "@/lib/admin/access";
 import { establishAdminSession } from "@/lib/admin/session-client";
-import { useCaptcha } from "@/components/auth/use-captcha";
-import { AuthAlert, AuthSubmitButton, OtpInput, authInputClass, authLabelClass, describeAuthError } from "@/components/auth/auth-ui";
+import { AuthAlert, AuthSubmitButton, OtpInput, describeAuthError } from "@/components/auth/auth-ui";
 
 type Step =
   | { kind: "checking" }
-  | { kind: "password" }
+  | { kind: "blocked" }
   | { kind: "enroll"; factorId: string; qrCode: string; secret: string }
   | { kind: "code"; factorId: string };
 
@@ -18,20 +17,17 @@ const CODE_LENGTH = 6;
 
 export default function AdminLogin() {
   const [step, setStep] = useState<Step>({ kind: "checking" });
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
-  const { getToken, captcha } = useCaptcha();
 
-  /** Decide o próximo passo pela sessão atual: senha, cadastro do autenticador, código ou painel. */
+  /** E-mail e senha ficam no login comum. Aqui só entra quem já tem sessão: cadastro do autenticador, código ou painel. */
   const advance = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session) { setStep({ kind: "password" }); return; }
+    if (!session) { window.location.replace("/login"); return; }
     if (!isUserAdmin(session.user)) {
-      setStep({ kind: "password" });
+      setStep({ kind: "blocked" });
       setError("A conta conectada não é de administrador. Entre com a conta certa.");
       return;
     }
@@ -63,7 +59,7 @@ export default function AdminLogin() {
     if (started.current) return;
     started.current = true;
     advance().catch(() => {
-      setStep({ kind: "password" });
+      setStep({ kind: "blocked" });
       setError("Não foi possível confirmar sua sessão. Entre novamente.");
     });
   }, [advance]);
@@ -80,22 +76,6 @@ export default function AdminLogin() {
     }
   };
 
-  const submitPassword = (event: React.FormEvent) => {
-    event.preventDefault();
-    void run(async () => {
-      const { data, error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim(), password, options: { captchaToken: await getToken() },
-      });
-      if (signInError) throw signInError;
-      if (!isUserAdmin(data.user)) {
-        await supabase.auth.signOut();
-        throw new Error("not admin");
-      }
-      setPassword("");
-      await advance();
-    }, "E-mail ou senha incorretos, ou conta sem acesso administrativo.");
-  };
-
   const submitCode = (event: React.FormEvent) => {
     event.preventDefault();
     if (step.kind !== "code" && step.kind !== "enroll") return;
@@ -109,12 +89,12 @@ export default function AdminLogin() {
 
   const changeAccount = () => void run(async () => {
     await supabase.auth.signOut();
-    setStep({ kind: "password" });
+    window.location.replace("/login");
   }, "Não foi possível sair desta conta.");
 
   const copy = {
     checking: ["Painel administrativo", "Conferindo sua sessão."],
-    password: ["Painel administrativo", "Acesso restrito à equipe da Susanoo."],
+    blocked: ["Painel administrativo", "Acesso restrito à equipe da Susanoo."],
     enroll: ["Proteja o painel", "Leia o QR Code com um aplicativo autenticador, como o Google Authenticator, e digite o código que aparecer."],
     code: ["Verificação em duas etapas", "Digite o código que aparece agora no seu aplicativo autenticador."],
   }[step.kind];
@@ -130,18 +110,8 @@ export default function AdminLogin() {
 
         {step.kind === "checking" && <LoaderCircle className="mt-8 h-5 w-5 animate-spin text-white/50" aria-label="Carregando" />}
 
-        {step.kind === "password" && (
-          <form onSubmit={submitPassword} className="mt-7 flex flex-col gap-4">
-            <div>
-              <label htmlFor="admin-email" className={authLabelClass}>E-mail</label>
-              <input id="admin-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className={authInputClass} required />
-            </div>
-            <div>
-              <label htmlFor="admin-password" className={authLabelClass}>Senha</label>
-              <input id="admin-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} className={authInputClass} required />
-            </div>
-            <AuthSubmitButton state={loading ? "loading" : "idle"} idleLabel="Continuar" loadingLabel="Entrando..." successLabel="Pronto" />
-          </form>
+        {step.kind === "blocked" && (
+          <button type="button" onClick={changeAccount} disabled={loading} className="mt-7 h-12 w-full rounded-full bg-white text-sm font-semibold text-black transition-transform duration-150 active:scale-[0.97] disabled:opacity-60">Entrar com outra conta</button>
         )}
 
         {(step.kind === "enroll" || step.kind === "code") && (
@@ -159,7 +129,6 @@ export default function AdminLogin() {
             <button type="button" onClick={changeAccount} disabled={loading} className="text-sm text-white/60 transition-colors hover:text-white">Usar outra conta</button>
           </form>
         )}
-        <div className="mt-4 empty:hidden">{captcha}</div>
       </div>
     </main>
   );

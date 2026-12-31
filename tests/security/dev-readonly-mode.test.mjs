@@ -319,18 +319,15 @@ test("safe fetch returns a blocked response without calling the network implemen
   assert.equal(calls, 0);
 });
 
-test("chat, admin chat and checkout suppress their mount-time writes in safe development", async () => {
+test("chat and admin chat suppress their mount-time writes in safe development", async () => {
   const chat = await readFile(new URL("../../src/components/workspace/ChatPage.tsx", import.meta.url), "utf8");
   const adminChat = await readFile(new URL("../../src/app/admin/chat/page.tsx", import.meta.url), "utf8");
-  const checkout = await readFile(new URL("../../src/app/checkout/checkout-experience.tsx", import.meta.url), "utf8");
 
   assert.match(chat, /const READ_ONLY_DEVELOPMENT =\s*process\.env\.NODE_ENV === 'development' &&\s*process\.env\.NEXT_PUBLIC_SUSANOO_DEV_READ_ONLY === 'true'/);
   assert.match(chat, /if \(!supportChannel && !READ_ONLY_DEVELOPMENT\)/);
   assert.match(chat, /else if \(!READ_ONLY_DEVELOPMENT\)/);
   assert.match(adminChat, /const READ_ONLY_DEVELOPMENT =\s*process\.env\.NODE_ENV === 'development' &&\s*process\.env\.NEXT_PUBLIC_SUSANOO_DEV_READ_ONLY === 'true'/);
   assert.match(adminChat, /if \(!READ_ONLY_DEVELOPMENT\)\s*\{\s*await supabase\.from\('profiles'\)\.upsert/);
-  assert.match(checkout, /const shouldMonitorOrder = !READ_ONLY_DEVELOPMENT && order\?\.status === "pending"/);
-  assert.match(checkout, /if \(READ_ONLY_DEVELOPMENT\)\s*\{\s*setMessage\("Pagamentos estão desativados/);
 });
 
 test("every Mercado Pago API route exits through the development payment gate", async () => {

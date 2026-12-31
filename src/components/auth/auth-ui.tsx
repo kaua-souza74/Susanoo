@@ -30,6 +30,15 @@ export function AuthAlert({ tone, children }: { tone: "error" | "success" | "inf
   );
 }
 
+/** Etiqueta na borda da forma de entrar usada da última vez neste navegador. O botão precisa ser `relative`. */
+export function LastUsedBadge() {
+  return (
+    <span className="pointer-events-none absolute -top-3.5 right-2 z-10 whitespace-nowrap rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold leading-4 text-white">
+      Usado por último
+    </span>
+  );
+}
+
 export type SubmitState = "idle" | "loading" | "success";
 
 export function AuthSubmitButton({

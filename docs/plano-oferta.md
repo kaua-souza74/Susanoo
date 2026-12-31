@@ -1,14 +1,14 @@
 # Plano de oferta, suporte e selos da Susanoo
 
-Rascunho para a equipe decidir. Os preços são uma proposta inicial: vamos ajustando com as primeiras vendas.
+**Preço mínimo de qualquer site ou projeto: R$ 49,99, pago uma vez** (decidido em 30/12/2026). Acima disso, cada projeto tem o próprio orçamento.
 
 ## 1. Planos
 
 | Plano | O que é | Entrega | Preço sugerido |
 |---|---|---|---|
-| **Página de links** | Uma página com foto ou logo, nome, descrição curta e até 8 botões (WhatsApp, Instagram, cardápio, localização, agenda). Cores da marca. | até 7 dias | **R$ 200** |
-| **Site de uma página** | Uma página com seções: apresentação, serviços, fotos, depoimentos reais do cliente, contato e mapa. Até 6 seções. | até 7 dias | **R$ 500** |
-| **Site completo** | Até 5 páginas (ex.: início, sobre, serviços, galeria, contato), formulário de contato e SEO básico. | até 15 dias | **a partir de R$ 1.200** |
+| **Página de links** | Uma página com foto ou logo, nome, descrição curta e até 8 botões (WhatsApp, Instagram, cardápio, localização, agenda). Cores da marca. | até 7 dias | **a partir de R$ 49,99** |
+| **Site de uma página** | Uma página com seções: apresentação, serviços, fotos, depoimentos reais do cliente, contato e mapa. Até 6 seções. | até 7 dias | **orçamento** |
+| **Site completo** | Até 5 páginas (ex.: início, sobre, serviços, galeria, contato), formulário de contato e SEO básico. | até 15 dias | **orçamento** |
 | **Sob medida** | Loja, área de cliente, agendamento, painel, integrações. | combinado | **orçamento** |
 
 Todos os planos incluem:
@@ -23,12 +23,25 @@ O que passa do plano (outra página, outra rodada de ajuste, uma função nova) 
 
 - **Ajustes** (trocar texto, foto, cor, ordem das seções): grátis por **7 dias** depois de publicar. Depois disso, o cliente abre um **novo pedido**, que é orçado.
 - **Erros** (algo entregue que não funciona como foi combinado: botão quebrado, formulário que não envia, página fora do ar por falha do site): corrigidos de graça por **30 dias**.
-- **Manutenção mensal (opcional)**: para quem quer alguém cuidando do site. Sugestão: **R$ 49/mês**, com até 2 pequenos ajustes por mês, a renovação do domínio acompanhada e o site monitorado. No começo, cobrar por Pix e registrar no painel; depois, assinatura automática.
+- **Plano mensal (opcional)**: para quem quer a Susanoo cuidando do site (ver abaixo). No começo, cobrar por Pix e registrar no painel; depois, assinatura automática.
+
+### Planos mensais
+
+| Plano | Preço por mês | Inclui |
+|---|---|---|
+| **No ar** | **R$ 39,99** | hospedagem |
+| **Cuidado** (recomendado) | **R$ 49,99** | hospedagem, manutenção e 2 ajustes por mês |
+| **Completo** | **R$ 59,99** | hospedagem, manutenção, 5 ajustes por mês e domínio |
+
+- **Ajuste** é trocar um texto, uma foto ou uma cor. Página ou função nova é orçamento à parte.
+- **Erro nosso não conta como ajuste** e é corrigido de graça, dentro da garantia.
+- Quem não paga recebe um aviso e tem 7 dias de tolerância. Depois disso, o site sai do ar até regularizar.
+- O plano mensal é separado do preço do site, que é pago uma vez.
 
 ## 3. Domínio e hospedagem
 
-- **Domínio**: sempre registrado **no nome do cliente** (Registro.br, com o CPF ou CNPJ dele). Custa cerca de **R$ 40 por ano** no .com.br. Quem paga é o cliente. Se o desenvolvedor sair da plataforma, o cliente não perde o endereço.
-- **Hospedagem**: sites simples (página de links, uma página, site completo sem banco de dados) ficam em hospedagem **gratuita** (Vercel ou Netlify), na conta do cliente ou da Susanoo. Assim o custo do cliente todo mês é zero, e o do ano é só o domínio.
+- **Domínio**: sempre registrado **no nome do cliente** (Registro.br, com o CPF ou CNPJ dele). Custa cerca de **R$ 40 por ano** no .com.br. Quem paga é o cliente, ou a Susanoo quando ele assina o plano Completo. Se o desenvolvedor sair da plataforma, o cliente não perde o endereço.
+- **Hospedagem**: sites simples (página de links, uma página, site completo sem banco de dados) ficam em hospedagem **gratuita** na Cloudflare (o plano grátis da Vercel não permite uso comercial), na conta do cliente ou da Susanoo. O custo da Susanoo com ela é zero; o que o cliente paga no plano mensal é o cuidado com o site no ar.
 - Sites com loja, banco de dados ou muito acesso precisam de hospedagem paga. O valor é informado **antes** de fechar, e quem paga é o cliente.
 - A Susanoo ou o desenvolvedor configuram tudo. O cliente só precisa aprovar e pagar o domínio.
 
@@ -75,6 +88,8 @@ A equipe aprova ou recusa no painel, com o motivo.
 
 ## Para decidir
 
-- Os preços da seção 1 e da manutenção mensal.
+- Se os ajustes não usados acumulam para o mês seguinte (sugestão: não).
+- Se o plano Completo tem mínimo de 12 meses, por causa do custo do domínio (sugestão: sim).
+- Como fica a hospedagem de quem não assina nenhum plano mensal.
 - Se a hospedagem gratuita fica na conta do cliente ou da Susanoo.
 - O número de vendas e a nota do selo Verificado.

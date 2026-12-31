@@ -1,3 +1,5 @@
+// Serviço antigo de preço fixo. Não é mais vendido (ver service-access.ts);
+// continua aqui para que pedidos já registrados sejam lidos.
 export const services = {
   "site-institucional": {
     id: "site-institucional",
@@ -9,7 +11,6 @@ export const services = {
   },
 } as const;
 
-// Itens internos: fora do catálogo público acima.
 const internalServices = {
   // Carrinho do marketplace: o valor vem dos anúncios, calculado no servidor.
   "marketplace-cart": {
@@ -27,8 +28,6 @@ export type ServiceId = keyof typeof services | keyof typeof internalServices;
 export type Service =
   | (typeof services)[keyof typeof services]
   | (typeof internalServices)[keyof typeof internalServices];
-
-export const defaultServiceId: ServiceId = "site-institucional";
 
 export function isServiceId(value: unknown): value is ServiceId {
   return typeof value === "string" &&

@@ -3,6 +3,7 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminServiceClient, isValidUUID } from "@/lib/admin/server";
+import { SCAN_TABLE, deliveryFingerprint, isMissingScanTable } from "@/lib/security-scan/scan-server";
 
 export const runtime = "nodejs";
 
@@ -87,6 +88,14 @@ export async function GET(
       || template.dev_id?.toLowerCase() !== purchase.dev_id?.toLowerCase()
     ) {
       return json({ error: "O arquivo de entrega não está configurado corretamente." }, 503);
+    }
+
+    // Entrega só o arquivo que foi verificado. Sites anteriores ao scanner não têm registro e seguem normais.
+    const { data: scan, error: scanError } = await service.from(SCAN_TABLE).select("file_fingerprint").eq("template_id", templateId).maybeSingle();
+    if (scanError && !isMissingScanTable(scanError)) return json({ error: "Não foi possível conferir o arquivo agora." }, 503);
+    if (scan?.file_fingerprint && scan.file_fingerprint !== await deliveryFingerprint(service, template.zip_url)) {
+      console.error(JSON.stringify({ route: "marketplace-download", stage: "file_changed_after_scan", template_id: templateId }));
+      return json({ error: "Este arquivo mudou depois da nossa verificação de segurança. Fale com a equipe da Susanoo pelo chat." }, 409);
     }
 
     // A assinatura usa o JWT do comprador. O Storage aplica as policies RLS do bucket.

@@ -11,7 +11,7 @@ import { supabase } from "@/lib/supabase";
 import { compressImageLosslessly } from "@/lib/images/compress-losslessly";
 
 import { COMMERCE_CATEGORIES } from "@/lib/commerceCategories";
-import { parseCatalogPrice, parseSpecifications } from "@/lib/commerce/catalog-contract.mjs";
+import { MIN_SITE_PRICE, parseCatalogPrice, parseSpecifications } from "@/lib/commerce/catalog-contract.mjs";
 import { notifyMarketplaceAdmins } from "@/lib/marketplace/admin-notification-client";
 
 interface PublishMarketplaceModalProps {
@@ -274,7 +274,7 @@ export default function PublishMarketplaceModal({
       if (sessionError) throw sessionError;
       if (!session) throw new Error("Sessão expirada");
       const parsedPrice = parseCatalogPrice(price);
-      if (parsedPrice === null || parsedPrice <= 0) throw new Error("Informe um preço válido maior que zero.");
+      if (parsedPrice === null || parsedPrice < MIN_SITE_PRICE) throw new Error("O preço mínimo na Susanoo é R$ 49,99.");
       const specifications = parseSpecifications(specificationsText);
       const externalCoverUrls = coverImageUrlText.split(/\r?\n/).map((url) => url.trim()).filter(Boolean);
       if (externalCoverUrls.some((value) => {
@@ -352,7 +352,7 @@ export default function PublishMarketplaceModal({
   ].filter(Boolean) as string[];
   const missing2 = [
     deliveryType === "github" ? !githubUrl.trim() && "link do repositório" : !zipFile && "arquivo .zip",
-    !(priceValue !== null && priceValue > 0) && "preço",
+    !(priceValue !== null && priceValue >= MIN_SITE_PRICE) && "preço a partir de R$ 49,99",
   ].filter(Boolean) as string[];
   const missing3 = [totalImages === 0 && "pelo menos uma imagem", totalImages > MAX_IMAGES && `no máximo ${MAX_IMAGES} imagens`].filter(Boolean) as string[];
   const canGoStep2 = missing1.length === 0;
@@ -600,7 +600,7 @@ export default function PublishMarketplaceModal({
                         </Field>
                       )}
 
-                      <Field id="tpl-price" label="Preço" hint="Valor que o cliente paga. A Susanoo desconta a taxa da plataforma e repassa o restante a você.">
+                      <Field id="tpl-price" label="Preço" hint="A partir de R$ 49,99. É o que o cliente paga, uma vez. A Susanoo fica com 12% (8% para Verificados) e repassa o restante a você.">
                         <div className="relative">
                           <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-foreground/50">R$</span>
                           <input id="tpl-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^0-9,]/g, ""))} placeholder="299,00" aria-describedby="tpl-price-hint" className={`${inputCls} pl-10 tabular-nums`} />

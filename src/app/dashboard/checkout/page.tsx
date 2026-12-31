@@ -10,6 +10,8 @@ export default function MarketplaceCheckoutPage() {
     <MarketplaceSimulationCheckout
       payment={{
         isSandbox: isMercadoPagoSandboxEnabled(),
+        // Nome do titular da conta do Mercado Pago, que o banco mostra no Pix.
+        pixReceiverName: process.env.PIX_RECEIVER_NAME?.replace(/[_\s]+/g, " ").trim() || null,
         brickDiagnosticsEnabled: process.env.VERCEL_ENV === "preview" || process.env.NODE_ENV === "development",
       }}
     />

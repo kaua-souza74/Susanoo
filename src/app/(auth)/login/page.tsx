@@ -8,6 +8,7 @@ import { ArrowLeft, BriefcaseBusiness, Eye, EyeOff, KeyRound, Mail, Store } from
 import { AnimatePresence, motion } from "framer-motion";
 import { takePostAuthPath } from "@/lib/post-auth";
 import { useCaptcha } from "@/components/auth/use-captcha";
+import { markPendingLoginMethod, saveLastLoginMethod, useLastLoginMethod } from "@/lib/last-login-method";
 import { supabase } from "@/lib/supabase";
 import { isUserAdmin } from "@/lib/admin/access";
 import { getMarketplaceRoleDestination } from "@/lib/commerce/marketplace-route";
@@ -17,6 +18,7 @@ import {
   AuthSubmitButton,
   GitHubIcon,
   GoogleIcon,
+  LastUsedBadge,
   OtpInput,
   authInputClass,
   authLabelClass,
@@ -35,6 +37,7 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { getToken, captcha } = useCaptcha();
+  const lastMethod = useLastLoginMethod();
   const role: LoginRole = searchParams.get("role") === "developer" ? "developer" : "client";
 
   const [method, setMethod] = useState<LoginMethod>("password");
@@ -64,14 +67,20 @@ function LoginForm() {
   };
 
   /** Regras pós-login compartilhadas por senha e código: valida o papel e decide o destino. */
-  const finishSignIn = async (user: User | null) => {
+  const finishSignIn = async (user: User | null, usedMethod: LoginMethod) => {
     setStatus("success");
+    // Administrador entra pelo mesmo login e segue direto para o código do autenticador.
+    if (isUserAdmin(user)) {
+      saveLastLoginMethod(usedMethod);
+      window.location.assign("/admin/login");
+      return;
+    }
     const { data: accountProfile } = user
       ? await supabase.from("profiles").select("role, onboarding_completed").eq("id", user.id).maybeSingle()
       : { data: null };
     const savedRole = normalizeProfileRole(accountProfile?.role);
 
-    if (!isUserAdmin(user) && savedRole && savedRole !== role) {
+    if (savedRole && savedRole !== role) {
       await supabase.auth.signOut();
       setErrorMessage(
         role === "developer"
@@ -82,6 +91,7 @@ function LoginForm() {
       return;
     }
 
+    saveLastLoginMethod(usedMethod);
     const resolvedRole = savedRole ?? "client";
     localStorage.setItem("susanoo_profile_type", resolvedRole === "developer" ? "Desenvolvedor" : "Comércio");
     window.dispatchEvent(new Event("profileTypeChanged"));
@@ -92,7 +102,7 @@ function LoginForm() {
       : false;
     const destination = !hasFinishedWelcome
       ? "/welcome"
-      : (!isUserAdmin(user) && takePostAuthPath()) || getMarketplaceRoleDestination(isUserAdmin(user) ? "admin" : resolvedRole);
+      : takePostAuthPath() || getMarketplaceRoleDestination(resolvedRole);
     window.setTimeout(() => router.replace(destination), 550);
   };
 
@@ -111,7 +121,7 @@ function LoginForm() {
       setStatus("idle");
       return;
     }
-    await finishSignIn(data.user);
+    await finishSignIn(data.user, "password");
   };
 
   const sendCode = async () => {
@@ -147,13 +157,14 @@ function LoginForm() {
       setStatus("idle");
       return;
     }
-    await finishSignIn(data.user);
+    await finishSignIn(data.user, "code");
   };
 
   const handleOAuth = async (provider: OAuthProvider) => {
     resetFeedback();
     setOauthLoading(provider);
     rememberProfileType();
+    markPendingLoginMethod(provider);
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: { redirectTo: `${window.location.origin}/welcome` },
@@ -195,12 +206,13 @@ function LoginForm() {
             type="button"
             disabled={busy}
             onClick={() => void handleOAuth(provider)}
-            className="flex h-12 items-center justify-center gap-2.5 rounded-2xl bg-white/[0.035] text-sm font-bold text-white/80 ring-1 ring-inset ring-white/10 transition-[background-color,transform] hover:bg-white/[0.07] hover:text-white active:scale-[0.985] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+            className="relative flex h-12 items-center justify-center gap-2.5 rounded-2xl bg-white/[0.035] text-sm font-bold text-white/80 ring-1 ring-inset ring-white/10 transition-[background-color,transform] hover:bg-white/[0.07] hover:text-white active:scale-[0.985] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
           >
             {oauthLoading === provider ? (
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-white" aria-hidden="true" />
             ) : provider === "google" ? <GoogleIcon /> : <GitHubIcon />}
             {provider === "google" ? "Google" : "GitHub"}
+            {lastMethod === provider ? <LastUsedBadge /> : null}
           </button>
         ))}
       </div>
@@ -229,6 +241,7 @@ function LoginForm() {
             ) : null}
             <Icon className="relative h-3.5 w-3.5" />
             <span className="relative">{label}</span>
+            {lastMethod === id ? <LastUsedBadge /> : null}
           </button>
         ))}
       </div>
