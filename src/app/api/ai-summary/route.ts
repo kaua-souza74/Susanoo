@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { authorizeAdminRequest, getAdminServiceClient, isValidUUID } from "@/lib/admin/server";
 import { projectMaterial, requestMaterial } from "@/lib/ai-summary/material";
 import { generateSummary, isSummaryConfigured, SummaryError } from "@/lib/ai-summary/model";
+import { adminMayReadChat, adminMayReadProject, openSupportCalls } from "@/lib/chat/support-access";
 import { isSameOriginRequest } from "@/lib/request-origin";
 
 export const runtime = "nodejs";
@@ -22,12 +23,39 @@ function readTarget(project: unknown, request: unknown): Target {
   throw new SummaryError("Projeto ou pedido inválido.", 400);
 }
 
-/** Admin entra pelo cookie do painel e vê tudo. Com Bearer, só o desenvolvedor responsável pelo projeto. */
+/**
+ * O resumo de um projeto com desenvolvedor sai da conversa particular dele com o cliente:
+ * a equipe só abre se foi chamada no projeto e em cada conversa direta usada no resumo.
+ */
+async function assertAdminMayReadProject(adminId: string, projectId: string) {
+  const db = getAdminServiceClient();
+  const { data: project, error } = await db.from("projects").select("id,client_id,developer_id").eq("id", projectId).maybeSingle();
+  if (error) throw new SummaryError("Não foi possível conferir o acesso ao projeto.", 503);
+  if (!project?.developer_id) return;
+  const calls = await openSupportCalls(db);
+  const { data: direct, error: directError } = project.client_id
+    ? await db.from("chats").select("id,type,user_id,participants").eq("type", "dm").contains("participants", [project.client_id, project.developer_id])
+    : { data: [], error: null };
+  if (directError) throw new SummaryError("Não foi possível conferir o acesso ao projeto.", 503);
+  if (adminMayReadProject(project, adminId, calls) && (direct ?? []).every((chat) => adminMayReadChat(chat, adminId, calls))) return;
+  throw new SummaryError("Este resumo usa a conversa particular do cliente com o desenvolvedor. Ele abre quando um dos dois chamar a Susanoo no chat.", 403);
+}
+
+async function mayReadRequestChat(adminId: string, chatId: unknown): Promise<boolean> {
+  if (typeof chatId !== "string") return false;
+  const db = getAdminServiceClient();
+  const { data: chat, error } = await db.from("chats").select("id,type,user_id,participants").eq("id", chatId).maybeSingle();
+  if (error) throw new SummaryError("Não foi possível conferir o acesso à conversa.", 503);
+  return Boolean(chat) && adminMayReadChat(chat!, adminId, await openSupportCalls(db));
+}
+
+/** Admin entra pelo cookie do painel. Com Bearer, só o desenvolvedor responsável pelo projeto. */
 async function authorize(request: NextRequest, target: Target): Promise<string> {
   const bearer = /^Bearer[ \t]+([^\s,]+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
   if (!bearer) {
     const admin = await authorizeAdminRequest(request);
     if (!admin.authorized || !admin.userId) throw new SummaryError("Você não tem acesso a este resumo.", 403);
+    if (target.column === "project_id") await assertAdminMayReadProject(admin.userId, target.id);
     return admin.userId;
   }
   if (request.method !== "GET" && !isSameOriginRequest(request)) throw new SummaryError("Origem da ação inválida.", 403);
@@ -80,7 +108,7 @@ export async function POST(request: NextRequest) {
 
     const material = target.column === "project_id"
       ? await projectMaterial(db, subject as Parameters<typeof projectMaterial>[1])
-      : await requestMaterial(db, subject as Parameters<typeof requestMaterial>[1]);
+      : await requestMaterial(db, subject as Parameters<typeof requestMaterial>[1], await mayReadRequestChat(userId, (subject as { chat_id?: unknown }).chat_id));
     if (!material) throw new SummaryError("Ainda não há conversa, descrição ou marcação para resumir.", 422);
 
     // Sem novidade no material, devolve o que já existe e não gasta a cota.

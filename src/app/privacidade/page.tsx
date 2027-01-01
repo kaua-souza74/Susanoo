@@ -1,48 +1,76 @@
 import type { Metadata } from "next";
-import { LegalDocument, LegalOperator, LegalPending, LegalSection } from "@/components/legal/LegalDocument";
+import { LegalContact, LegalDocument, LegalOperator, LegalSection } from "@/components/legal/LegalDocument";
 import { LEGAL_UPDATED_LABEL } from "@/lib/legal-version";
 
 export const metadata: Metadata = {
   title: "Política de Privacidade | Susanoo",
-  description: "Minuta da Política de Privacidade da plataforma Susanoo.",
+  description: "Quais dados a Susanoo usa, quem pode ler suas conversas e como pedir a exclusão dos seus dados.",
 };
 
 export default function PrivacyPolicyPage() {
   return (
-    <LegalDocument title="Política de Privacidade" summary="Esta minuta explica quais dados a Susanoo precisa tratar para oferecer contas, projetos, conversas e compras no marketplace." updated={LEGAL_UPDATED_LABEL} path="/privacidade">
-      <LegalSection title="1. Quem é responsável pelos dados">
-        <p>Controlador dos dados: <LegalOperator />, responsável pela plataforma Susanoo. Endereço: <LegalPending />. Contato de privacidade: <LegalPending />. Esses dados precisam ser preenchidos e conferidos antes da publicação definitiva.</p>
+    <LegalDocument title="Política de Privacidade" summary="Quais dados usamos, para quê, quem pode ver suas conversas e como você controla tudo isso." updated={LEGAL_UPDATED_LABEL} path="/privacidade">
+      <LegalSection title="1. Quem cuida dos seus dados">
+        <p>O controlador dos dados é <LegalOperator />, responsável pela Susanoo. <LegalContact /></p>
       </LegalSection>
-      <LegalSection title="2. Dados tratados e de onde vêm">
-        <p>Podemos tratar dados de cadastro e autenticação, como nome, e-mail, identificadores de conta e provedor de login; informações do perfil e da função escolhida; dados fornecidos em solicitações de serviço; conteúdo de projetos, tarefas e mensagens; arquivos e imagens enviados; informações de anúncios e produtos publicados no marketplace; e dados de pedidos, compras, pagamentos e suporte.</p>
-        <p>Também podem ser registrados dados técnicos necessários à segurança e ao funcionamento, como horário de acesso, identificadores de sessão e registros de erros. O navegador pode manter dados essenciais de sessão, carrinho e preferências.</p>
+      <LegalSection title="2. Dados que usamos">
+        <ul className="list-disc space-y-2 pl-6">
+          <li><strong>Cadastro e perfil:</strong> nome, e-mail, foto, função escolhida e, se você entrar com Google ou GitHub, os dados básicos da conta.</li>
+          <li><strong>Projetos:</strong> pedidos, marcações no site, tarefas, arquivos e mensagens.</li>
+          <li><strong>Compras:</strong> itens, valores, situação do pagamento, pedidos de reembolso e plano mensal. Os dados completos do cartão ficam com o Mercado Pago.</li>
+          <li><strong>Vendas:</strong> chave Pix e dados de recebimento de quem vende.</li>
+          <li><strong>Dados técnicos:</strong> sessão, horário de acesso e registros de erro. O navegador guarda sua sessão, carrinho e preferências.</li>
+        </ul>
       </LegalSection>
-      <LegalSection title="3. Para que usamos os dados">
-        <p>Usamos os dados para criar e proteger contas; prestar os serviços solicitados; organizar projetos e conversas entre clientes e desenvolvedores; exibir produtos do marketplace; processar pedidos e acompanhar pagamentos; prestar suporte; prevenir fraude e abuso; cumprir obrigações legais; e manter a segurança, disponibilidade e melhoria da plataforma.</p>
-        <p>As bases legais específicas — por exemplo, execução de contrato, cumprimento de obrigação legal e legítimo interesse — devem ser confirmadas pelo responsável para cada finalidade antes da versão final.</p>
+      <LegalSection title="3. Para que usamos e com qual base legal">
+        <ul className="list-disc space-y-2 pl-6">
+          <li><strong>Executar o contrato:</strong> criar a conta, entregar o projeto, receber pagamentos, fazer repasses e dar suporte.</li>
+          <li><strong>Cumprir a lei:</strong> guardar registros de compra e responder a autoridades.</li>
+          <li><strong>Legítimo interesse:</strong> evitar fraude, proteger a plataforma e corrigir erros, sem ultrapassar o que você pode esperar de nós.</li>
+          <li><strong>Exercício de direitos:</strong> guardar provas de acordos e pagamentos em caso de disputa.</li>
+          <li><strong>Consentimento:</strong> quando pedirmos sua autorização para algo opcional. Você pode voltar atrás quando quiser.</li>
+        </ul>
+        <p>Não vendemos seus dados.</p>
       </LegalSection>
-      <LegalSection title="4. Compartilhamento e fornecedores">
-        <p>Dados podem ser compartilhados apenas quando necessário com fornecedores que ajudam a operar a plataforma, incluindo Supabase (autenticação, banco de dados e arquivos), Vercel (hospedagem e funções), Cloudflare (DNS, serviços de rede, proteção contra robôs e resumos por inteligência artificial), Mercado Pago (pagamentos), Sentry (registro de erros técnicos do site, sem gravação de tela e com e-mails, números longos, cookies e dados de conta removidos antes do envio), Google ou GitHub quando a pessoa escolhe entrar por OAuth e o provedor de envio de e-mail configurado para autenticação. A integração efetivamente usada e os dados enviados a cada fornecedor precisam ser confirmados antes da publicação.</p>
-        <p>Para ajudar a equipe e o desenvolvedor a entender um pedido, podemos gerar um resumo por inteligência artificial com a descrição do projeto, as mensagens ligadas a ele e as marcações feitas no site. Antes do envio, um filtro automático procura e remove e-mails, telefones, documentos e senhas, mas pode não reconhecer todos os casos. O resumo é apenas um apoio e não toma decisões sobre a pessoa.</p>
-        <p>Esses fornecedores podem processar dados em diferentes países. O responsável deve confirmar a localização, os termos aplicáveis e as salvaguardas para transferências internacionais.</p>
+      <LegalSection title="4. Quem pode ler suas conversas">
+        <p>A conversa entre cliente e desenvolvedor é vista só por eles. <strong>A equipe Susanoo só abre essa conversa no painel se um dos dois tocar em “Chamar a Susanoo”.</strong></p>
+        <ul className="list-disc space-y-2 pl-6">
+          <li>Enquanto o chamado está aberto, a equipe vê todas as mensagens e arquivos daquela conversa. A tela mostra isso aos dois.</li>
+          <li>O acesso termina quando o chamado é encerrado ou depois de 30 dias.</li>
+          <li>Conversas de suporte e de projetos feitos pela própria Susanoo são sempre lidas pela equipe, que é parte delas.</li>
+          <li>Fora disso, uma pessoa responsável pelos sistemas só acessa conteúdo quando for indispensável para corrigir uma falha, investigar um incidente de segurança ou cumprir uma ordem legal.</li>
+        </ul>
       </LegalSection>
-      <LegalSection title="5. Pagamentos">
-        <p>Os pagamentos do marketplace podem ser processados pelo Mercado Pago. A plataforma recebe e utiliza as informações necessárias para vincular um pedido ao usuário, acompanhar o estado da transação e prestar suporte. Os dados completos do cartão devem ser tratados conforme o fluxo e os avisos do provedor de pagamento; não envie dados de cartão por chat ou formulário de suporte.</p>
+      <LegalSection title="5. Com quem compartilhamos">
+        <p>Cliente e desenvolvedor do mesmo projeto veem os dados necessários para trabalhar juntos. Perfis, avaliações e anúncios públicos podem ser vistos por qualquer pessoa.</p>
+        <p>Também usamos fornecedores: Supabase (conta, banco de dados e arquivos), Vercel (hospedagem), Cloudflare (rede, proteção contra robôs e resumos por inteligência artificial), Mercado Pago (pagamentos), Sentry (erros técnicos, sem gravação de tela e com dados de conta removidos antes do envio), Google ou GitHub (se você entrar por eles) e o serviço de envio de e-mails da conta.</p>
+        <p>Alguns desses fornecedores guardam ou processam dados fora do Brasil. Usamos as condições de proteção de dados que eles oferecem e enviamos só o necessário.</p>
       </LegalSection>
-      <LegalSection title="6. Retenção e segurança">
-        <p>Conservamos dados pelo tempo necessário às finalidades descritas, à execução de contratos, à resolução de disputas, à segurança e ao cumprimento de obrigações legais. Prazos concretos por categoria ainda devem ser definidos. Aplicamos controles técnicos e organizacionais compatíveis com o risco, mas nenhum serviço conectado à internet pode prometer segurança absoluta.</p>
+      <LegalSection title="6. Inteligência artificial">
+        <p>Podemos criar um resumo do projeto com a descrição, as marcações e as mensagens ligadas a ele, para ajudar o desenvolvedor responsável. Antes do envio, um filtro tenta remover e-mails, telefones, documentos e senhas, mas pode deixar passar algum caso. Por isso, não escreva senhas no chat.</p>
+        <p>O resumo é um apoio e não toma decisões sobre você. A equipe só abre o resumo de uma conversa particular nas mesmas condições da seção 4.</p>
       </LegalSection>
-      <LegalSection title="7. Direitos das pessoas">
-        <p>Nos termos da LGPD, a pessoa pode solicitar confirmação e acesso aos dados, correção, informação sobre compartilhamento, portabilidade quando aplicável, anonimização, bloqueio ou eliminação nos casos previstos e revisão de decisões automatizadas quando cabível. Também pode revogar consentimento quando o tratamento depender dele, sem afetar tratamentos anteriores válidos.</p>
-        <p>Para exercer direitos ou fazer uma pergunta sobre privacidade, use <LegalPending />. A equipe poderá pedir informações suficientes para confirmar a identidade e responder com segurança.</p>
+      <LegalSection title="7. Por quanto tempo guardamos">
+        <ul className="list-disc space-y-2 pl-6">
+          <li><strong>Conta e perfil:</strong> enquanto a conta existir. Ao pedir a exclusão, ela é desativada na hora e apagada depois de 30 dias.</li>
+          <li><strong>Compras, pagamentos, reembolsos e aceite dos termos:</strong> por pelo menos 5 anos, para cumprir a lei e resolver disputas. Depois da exclusão da conta, o registro financeiro fica sem o seu nome.</li>
+          <li><strong>Mensagens e arquivos:</strong> enquanto a conta existir e, quando fizerem parte de uma compra, pelo tempo necessário para resolver uma disputa.</li>
+          <li><strong>Registros técnicos:</strong> pelo tempo necessário à segurança e pelo prazo que a lei exigir.</li>
+        </ul>
       </LegalSection>
-      <LegalSection title="8. Crianças e adolescentes">
-        <p>A idade mínima, as regras de participação de crianças e adolescentes e a necessidade de autorização de responsável ainda precisam ser definidas pelo operador e revisadas juridicamente antes da versão final desta política.</p>
+      <LegalSection title="8. Segurança">
+        <p>Usamos conexão segura, permissões por pessoa no banco de dados, arquivos privados e verificação em duas etapas para administradores. Nenhum serviço na internet é totalmente livre de risco. Se um incidente puder causar dano relevante a você, avisaremos você e a autoridade responsável.</p>
       </LegalSection>
-      <LegalSection title="9. Atualizações e autoridade de proteção de dados">
-        <p>Quando esta política mudar, a versão atualizada será publicada nesta página com a data de revisão. A pessoa também pode apresentar reclamação à Autoridade Nacional de Proteção de Dados, sem prejuízo dos demais direitos previstos em lei.</p>
+      <LegalSection title="9. Seus direitos">
+        <p>Pela LGPD, você pode confirmar se usamos seus dados, acessar, corrigir, pedir cópia, saber com quem compartilhamos, pedir bloqueio ou exclusão, se opor a um uso e retirar o consentimento.</p>
+        <p>Você exclui a conta em Configurações. Para os outros pedidos, fale com a equipe pelo chat de suporte. Podemos confirmar sua identidade antes de responder. Na cópia dos dados, mensagens de conversas particulares são apenas contadas, porque você pode ver todas no próprio chat.</p>
+      </LegalSection>
+      <LegalSection title="10. Menores de idade">
+        <p>A Susanoo é para pessoas com 16 anos ou mais. Entre 16 e 17 anos, comprar, vender ou contratar depende da autorização de um responsável legal. Se soubermos que alguém com menos de 16 anos criou uma conta, ela será encerrada, e os dados que não precisarem ser guardados por lei serão apagados.</p>
+      </LegalSection>
+      <LegalSection title="11. Mudanças e reclamações">
+        <p>Se esta política mudar, publicamos a nova versão aqui com a data. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</p>
       </LegalSection>
     </LegalDocument>
   );
 }
-

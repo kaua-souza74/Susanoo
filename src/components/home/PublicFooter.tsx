@@ -4,6 +4,7 @@ import { Wordmark } from "@/components/wordmark";
 const LINKS = [
   ["Como funciona", "/tutorial"],
   ["Modelos de site", "/modelos"],
+  ["Planos mensais", "/planos"],
   ["Para desenvolvedores", "/sou-desenvolvedor"],
   ["Dúvidas", "/faq"],
   ["Privacidade", "/privacidade"],

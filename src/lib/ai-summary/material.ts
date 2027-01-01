@@ -70,10 +70,10 @@ export async function projectMaterial(db: SupabaseClient, project: { id: string;
   ], people);
 }
 
-/** Material de um pedido sob medida. Só admins leem, então inclui a conversa ligada ao pedido. */
-export async function requestMaterial(db: SupabaseClient, request: { project_name: string; business_type: string | null; description: string | null; requirements: string | null; budget_range: string | null; desired_deadline: string | null; reference_url: string | null; chat_id: string | null; client_id: string | null; preferred_developer_id: string | null }): Promise<string> {
+/** Material de um pedido sob medida. Só admins leem; a conversa entra apenas quando a equipe pode lê-la. */
+export async function requestMaterial(db: SupabaseClient, request: { project_name: string; business_type: string | null; description: string | null; requirements: string | null; budget_range: string | null; desired_deadline: string | null; reference_url: string | null; chat_id: string | null; client_id: string | null; preferred_developer_id: string | null }, mayReadChat: boolean): Promise<string> {
   const people = { client: request.client_id, developer: request.preferred_developer_id };
-  const messages = await messagesOf(db, "chat_id", request.chat_id ? [request.chat_id] : []);
+  const messages = await messagesOf(db, "chat_id", request.chat_id && mayReadChat ? [request.chat_id] : []);
   return assemble([
     section("Pedido de site sob medida", [
       field("Nome", request.project_name), field("Tipo de negócio", request.business_type), field("Descrição", request.description),

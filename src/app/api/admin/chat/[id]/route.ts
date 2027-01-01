@@ -1,5 +1,6 @@
 import { attachmentErrorResponse, authenticateAttachmentRequest, CHAT_ATTACHMENT_BUCKET } from "@/lib/chat/attachments-server";
 import { isUserAdmin } from "@/lib/admin/access";
+import { adminMayReadChat, openSupportCalls } from "@/lib/chat/support-access";
 
 export const runtime = "nodejs";
 
@@ -8,9 +9,10 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
     const { user, service } = await authenticateAttachmentRequest(request);
     if (!isUserAdmin(user)) return Response.json({ error: "Acesso administrativo necessário." }, { status: 403 });
     const { id } = await context.params;
-    const { data: chat, error: chatError } = await service.from("chats").select("id").eq("id", id).maybeSingle();
+    const { data: chat, error: chatError } = await service.from("chats").select("id,type,user_id,participants").eq("id", id).maybeSingle();
     if (chatError) throw new Error(`Could not load chat to delete: ${chatError.message}`);
     if (!chat) return Response.json({ error: "Conversa não encontrada." }, { status: 404 });
+    if (!adminMayReadChat(chat, user.id, await openSupportCalls(service))) return Response.json({ error: "Esta conversa é particular." }, { status: 403 });
     const messageIds: string[] = [];
     for (let offset = 0; ; offset += 1000) {
       const { data, error } = await service.from("messages").select("id").eq("chat_id", id).order("id").range(offset, offset + 999);

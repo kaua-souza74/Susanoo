@@ -245,6 +245,22 @@ export default function AdminTeamsChat() {
        });
    };
 
+   async function closeSupportCall() {
+       const channel = activeChannelRef.current;
+       const { data: { session } } = await supabase.auth.getSession();
+       if (!channel || !session) return;
+       setSendError(null);
+       const response = await fetch('/api/chat/support-call', {
+           method: 'DELETE',
+           headers: { authorization: `Bearer ${session.access_token}`, 'content-type': 'application/json' },
+           body: JSON.stringify(channel.isProject ? { project_id: channel.id } : { chat_id: channel.id }),
+       }).catch(() => null);
+       if (!response?.ok) { setSendError('Não foi possível encerrar o chamado. Tente de novo.'); return; }
+       setChannels(prev => prev.filter(c => c.id !== channel.id));
+       setMessages([]);
+       setActiveChannel(null);
+   }
+
    async function fetchData() {
        const { data: { session } } = await supabase.auth.getSession();
        if (!session || !isUserAdmin(session.user)) {
@@ -305,14 +321,17 @@ export default function AdminTeamsChat() {
        const projectResult = await projectResponse.json();
        const chatResult = await chatResponse.json();
        if (!projectResponse.ok || !chatResponse.ok) throw new Error(projectResult.error || chatResult.error || 'Não foi possível carregar os canais.');
-       const projs: { id: string; name: string; cover_url: string | null }[] = projectResult.projects;
+       const calls: { chat_id: string | null; project_id: string | null; reason: string | null }[] = chatResult.calls ?? [];
+       // Projeto com desenvolvedor é conversa particular: só aparece aqui se alguém chamou a Susanoo.
+       const projs = (projectResult.projects as { id: string; name: string; cover_url: string | null; developer_id: string | null }[])
+           .filter(p => !p.developer_id || p.developer_id === session.user.id || calls.some(call => call.project_id === p.id));
        const custChats: { id: string; name: string; type: string; user_id: string | null; participants: string[] | null }[] = chatResult.chats;
 
        const myUserId = session.user.id;
        const filteredCustChats = (custChats || []).filter(c => {
-           // Se for DM, só mostrar se o admin for um dos participantes
+           // DM: só se o admin participa ou se alguém da conversa chamou a Susanoo
            if (c.type === 'dm') {
-               return c.user_id === myUserId || c.participants?.includes(myUserId);
+               return c.user_id === myUserId || c.participants?.includes(myUserId) || calls.some(call => call.chat_id === c.id);
            }
            // Mostrar grupos e canais de suporte no admin
            return c.type === 'group' || c.type === 'support';
@@ -340,6 +359,8 @@ export default function AdminTeamsChat() {
                ...p,
                isProject: true,
                name: p.name,
+               sub: p.developer_id ? 'Chamou a Susanoo' : 'Projeto',
+               call: calls.find(call => call.project_id === p.id),
                avatar_url: p.cover_url || null
            })),
            ...filteredCustChats.map(c => {
@@ -361,6 +382,10 @@ export default function AdminTeamsChat() {
                    const otherRole = otherProf?.role === 'developer' ? 'Desenvolvedor' : (otherProf?.role === 'admin' ? 'Administrador' : 'Cliente');
                    sub = `DM com ${otherRole}`;
                    avatar_url = otherProf?.avatar_url || null;
+                   if (!c.participants?.includes(myUserId) && c.user_id !== myUserId) {
+                       name = (c.participants ?? []).map((pid: string) => profilesMap[pid]?.name || 'Sem nome').join(' e ');
+                       sub = 'Chamou a Susanoo';
+                   }
                } else if (c.type === 'group') {
                    name = c.name;
                    sub = 'Grupo Staff';
@@ -369,6 +394,7 @@ export default function AdminTeamsChat() {
                return {
                    ...c,
                    isProject: false,
+                   call: calls.find(call => call.chat_id === c.id),
                    name,
                    sub,
                    avatar_url
@@ -821,6 +847,13 @@ export default function AdminTeamsChat() {
                                </button>
                            </div>
                        </div>
+
+                        {activeChannel.call && (
+                            <div className="flex items-center justify-between gap-3 border-b border-[#222] bg-accent/10 px-4 py-2.5 text-[13px] text-white/80">
+                                <p>Chamaram a Susanoo aqui.{activeChannel.call.reason ? ` Motivo: ${activeChannel.call.reason}` : ''} Quando resolver, encerre: a conversa volta a ser particular.</p>
+                                <button type="button" onClick={() => void closeSupportCall()} className="h-8 shrink-0 rounded-lg px-3 ring-1 ring-white/20 hover:bg-white/10">Encerrar chamado</button>
+                            </div>
+                        )}
 
                         <div className="chat-inbox-stream custom-scrollbar flex flex-1 flex-col gap-5 overflow-y-auto p-3 sm:gap-8 sm:p-8">
                            {hasOlderMessages && <button type="button" disabled={loadingOlderMessages} onClick={loadOlderMessages} className="mx-auto rounded-lg border border-white/10 px-4 py-2 text-xs text-white/60 disabled:opacity-50">{loadingOlderMessages ? "Carregando…" : "Carregar mensagens anteriores"}</button>}

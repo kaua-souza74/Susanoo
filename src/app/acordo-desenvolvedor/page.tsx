@@ -1,48 +1,59 @@
 import type { Metadata } from "next";
-import { LegalDocument, LegalOperator, LegalPending, LegalSection } from "@/components/legal/LegalDocument";
+import Link from "next/link";
+import { LegalContact, LegalDocument, LegalOperator, LegalSection } from "@/components/legal/LegalDocument";
+import { PAYOUT_HOLD_DAYS } from "@/lib/payouts/hold";
+import { WITHDRAWAL_DAYS } from "@/lib/site-plans";
 
 export const metadata: Metadata = {
   title: "Acordo de Desenvolvedor | Susanoo",
-  description: "Minuta do acordo para desenvolvedores que solicitam publicação no marketplace Susanoo.",
+  description: "Comissão, repasse, reembolso e regras para vender sites na Susanoo.",
 };
 
 export default function DeveloperAgreementPage() {
   return (
-    <LegalDocument title="Acordo de Desenvolvedor do Marketplace" summary="Regras para solicitar autorização e publicar produtos no marketplace Susanoo." updated="30 de dezembro de 2026" path="/acordo-desenvolvedor">
+    <LegalDocument title="Acordo de Desenvolvedor do Marketplace" summary="Comissão, repasse, reembolso e regras para vender na Susanoo." updated="31 de dezembro de 2026" path="/acordo-desenvolvedor">
       <LegalSection title="1. Partes e alcance">
-        <p>Este acordo é celebrado entre o desenvolvedor identificado na conta e <LegalOperator />. Ele se aplica à solicitação de autorização, ao envio de produtos e à manutenção de anúncios no marketplace. O operador deve preencher seus dados jurídicos e obter revisão profissional antes de usar este texto como contrato definitivo.</p>
+        <p>Este acordo é entre o desenvolvedor identificado na conta e <LegalOperator />. <LegalContact /></p>
+        <p>Ele vale para pedir autorização, enviar produtos, vender e atender clientes pela Susanoo. O desenvolvedor trabalha por conta própria: define seus preços, horários e forma de trabalhar, sem vínculo de emprego ou sociedade com a Susanoo.</p>
       </LegalSection>
       <LegalSection title="2. Autorização e avaliação">
-        <p>Solicitar acesso não garante autorização. A equipe pode avaliar o perfil e cada produto separadamente. A autorização para enviar produtos não significa aprovação automática: cada anúncio precisa cumprir os requisitos e passar pela revisão aplicável.</p>
+        <p>É preciso ter 16 anos ou mais. Quem tem 16 ou 17 anos precisa enviar a autorização por escrito de um responsável legal antes de vender. Pedir acesso não garante a autorização, e cada produto passa por uma revisão própria, que inclui uma verificação automática de segurança. Essa verificação ajuda a achar problemas, mas não substitui a responsabilidade do desenvolvedor pelo código.</p>
       </LegalSection>
       <LegalSection title="3. Responsabilidades do desenvolvedor">
         <ul className="list-disc space-y-2 pl-6">
-          <li>Fornecer informações corretas sobre autoria, funcionamento, preço, demonstração, limitações e suporte do produto.</li>
-          <li>Ter os direitos e licenças necessários sobre código, imagens, marcas, fontes, dados e demais materiais enviados.</li>
-          <li>Não enviar malware, credenciais, dados pessoais sem base e autorização, conteúdo ilícito ou material que viole direitos de terceiros.</li>
-          <li>Manter seguros os acessos e segredos usados na publicação e comunicar incidentes que possam afetar clientes ou a plataforma.</li>
-          <li>Cumprir o escopo, a licença, as condições de entrega e as obrigações informadas ao comprador.</li>
+          <li>Dar informações verdadeiras sobre autoria, funcionamento, preço, prazo e limites do produto.</li>
+          <li>Ter direito de usar e vender o código, as imagens, as marcas, as fontes e os demais materiais.</li>
+          <li>Não enviar malware, senhas, dados pessoais sem autorização ou conteúdo ilegal.</li>
+          <li>Entregar o combinado, dar 7 dias de ajustes depois da entrega e corrigir erros na garantia de 30 dias e nos prazos da lei.</li>
+          <li>Usar os dados do cliente somente para o projeto, mantê-los em segurança e avisar a Susanoo sobre qualquer vazamento.</li>
         </ul>
       </LegalSection>
-      <LegalSection title="4. Preço, pagamento e comissão">
-        <p>O desenvolvedor define o preço de cada produto, a partir de R$ 49,99. Sobre o preço pago pelo cliente, a Susanoo retém uma comissão de <strong>12%</strong>, e o desenvolvedor recebe 88%. Para desenvolvedores com o selo Verificado na data da venda, a comissão é de <strong>8%</strong>, e o desenvolvedor recebe 92%.</p>
-        <p>Uma mudança nesses percentuais será comunicada antes de valer e não altera vendas já realizadas. Prazos de liberação do repasse, tributos, cancelamentos e reembolsos devem ser apresentados de forma clara antes de cada oferta ou transação.</p>
+      <LegalSection title="4. Preço, comissão e repasse">
+        <p>O desenvolvedor define o preço, a partir de R$ 49,99. A Susanoo fica com <strong>12%</strong> e o desenvolvedor recebe 88%. Com o selo Verificado na data da venda, a comissão é de <strong>8%</strong> e o desenvolvedor recebe 92%.</p>
+        <p>O valor é liberado {PAYOUT_HOLD_DAYS.pix} dias depois da venda por Pix e {PAYOUT_HOLD_DAYS.card} dias depois da venda por cartão, e o repasse é feito por Pix. Os impostos sobre a parte recebida são responsabilidade do desenvolvedor. Uma mudança na comissão é avisada com pelo menos 30 dias de antecedência e não altera vendas já feitas.</p>
       </LegalSection>
-      <LegalSection title="5. Revisão, remoções e possibilidade de resposta">
-        <p>A Susanoo pode retirar um anúncio do marketplace por motivo informado ao desenvolvedor, como violação deste acordo, risco de segurança, informação enganosa ou reclamação fundamentada. A retirada de um anúncio significa que ele deixa de ser exibido para novas compras; não apaga automaticamente a conta do desenvolvedor nem o trabalho ou projeto de um cliente.</p>
-        <p>Na segunda remoção administrativa confirmada de um projeto distinto do mesmo desenvolvedor, a autorização para novas publicações será suspensa e o caso encaminhado para revisão humana de um administrador. O desenvolvedor poderá apresentar esclarecimentos e evidências pelo canal oficial. Após a análise, o administrador poderá restabelecer a autorização ou manter a suspensão, registrando a decisão e seu motivo.</p>
-        <p>Descumprimentos graves ou persistentes podem resultar em outras medidas, inclusive encerramento da conta, depois de análise humana e comunicação do fundamento, salvo quando uma ação imediata for necessária para proteger pessoas, dados ou sistemas ou atender à lei. A conta e projetos de clientes não serão apagados automaticamente apenas por atingir duas remoções.</p>
+      <LegalSection title="5. Reembolso e estorno">
+        <p>O cliente pode desistir em até {WITHDRAWAL_DAYS} dias da compra ou do recebimento do site, sem explicar o motivo, e recebe tudo de volta. Ele também pode pedir reembolso se o site não for entregue, for diferente do combinado ou tiver um erro não corrigido.</p>
+        <p>A venda reembolsada é cancelada: o desenvolvedor não recebe por ela, e a Susanoo não fica com a comissão. Se o repasse já tiver sido feito, o valor é descontado dos próximos. O desenvolvedor é ouvido quando o pedido depender da análise de um problema no trabalho dele.</p>
       </LegalSection>
-      <LegalSection title="6. Direitos sobre o material">
-        <p>O desenvolvedor mantém os direitos que já possui sobre seu material e concede à Susanoo apenas a licença necessária para revisar, armazenar, divulgar e disponibilizar o produto nos canais da plataforma, conforme a oferta. O desenvolvedor é responsável por informar claramente a licença concedida ao comprador e por não prometer direitos que não pode transferir.</p>
+      <LegalSection title="6. Vendas fora da plataforma">
+        <p>Não é permitido pedir ou aceitar pagamento por fora de um cliente que chegou pela Susanoo, nem usar o chat para levar a negociação para outro lugar. Isso deixa o cliente sem proteção e pode causar a suspensão da autorização para vender, com direito de resposta.</p>
+        <p>A Susanoo não participa de acordos feitos fora da plataforma e não responde por eles.</p>
       </LegalSection>
-      <LegalSection title="7. Contestação e contato">
-        <p>Para contestar uma remoção, suspensão ou outra medida, envie o motivo e os elementos relevantes a <LegalPending /> ou use o canal indicado no painel. O operador deve definir prazos de resposta e processo de recurso antes da publicação final.</p>
+      <LegalSection title="7. Conversas com clientes">
+        <p>A conversa é particular. Cliente ou desenvolvedor pode tocar em “Chamar a Susanoo”, e a equipe passa a ver toda aquela conversa para ajudar. O outro lado é avisado. As regras completas estão na <Link href="/privacidade" className="font-semibold text-foreground underline underline-offset-4">Política de Privacidade</Link>.</p>
       </LegalSection>
-      <LegalSection title="8. Registro do aceite">
-        <p>Ao marcar a caixa de aceite e enviar a solicitação, o desenvolvedor confirma que leu e concorda com esta versão do acordo. A plataforma registra a versão do documento e o horário do aceite junto à solicitação. Um novo texto poderá exigir novo aceite antes de novas publicações.</p>
+      <LegalSection title="8. Remoções e direito de resposta">
+        <p>A Susanoo pode retirar um anúncio por violação deste acordo, risco de segurança, informação enganosa ou reclamação fundamentada, sempre informando o motivo. O anúncio deixa de receber novas compras, mas a conta e os projetos em andamento continuam.</p>
+        <p>Na segunda remoção confirmada de projetos diferentes, novas publicações ficam suspensas até a análise de um administrador, que pode liberar ou manter a suspensão e registra o motivo. Casos graves ou repetidos podem encerrar a conta depois de análise humana, salvo urgência para proteger pessoas, dados ou sistemas.</p>
+        <p>Para contestar, escreva pelo chat de suporte com os detalhes do caso. Os valores de vendas válidas já liberadas continuam sendo do desenvolvedor.</p>
+      </LegalSection>
+      <LegalSection title="9. Direitos sobre o material">
+        <p>O desenvolvedor continua dono do material e permite que a Susanoo o revise, guarde, divulgue e entregue pela plataforma. O cliente que compra pode usar e alterar o site no próprio negócio, conforme os Termos de Serviço. Informe na oferta se houver alguma licença diferente.</p>
+      </LegalSection>
+      <LegalSection title="10. Saída e registro do aceite">
+        <p>O desenvolvedor pode parar de vender quando quiser, mas precisa concluir ou resolver os projetos já pagos. Ao aceitar, a plataforma registra a versão e o horário. Um novo texto pode pedir um novo aceite antes de novas publicações.</p>
       </LegalSection>
     </LegalDocument>
   );
 }
-
