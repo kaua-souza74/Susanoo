@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalContact, LegalDocument, LegalOperator, LegalSection } from "@/components/legal/LegalDocument";
+import { INSTAGRAM } from "@/lib/instagram";
 import { LEGAL_UPDATED_LABEL } from "@/lib/legal-version";
 import { formatCents, PLAN_GRACE_DAYS, SITE_PLAN_IDS, SITE_PLANS, WITHDRAWAL_DAYS } from "@/lib/site-plans";
 
@@ -16,6 +17,7 @@ export default function TermsPage() {
     <LegalDocument title="Termos de Serviço" summary="Como funcionam as compras, o reembolso, os planos mensais e a ajuda da equipe na Susanoo." updated={LEGAL_UPDATED_LABEL} path="/termos">
       <LegalSection title="1. Quem somos">
         <p>A Susanoo é operada por <LegalOperator />. <LegalContact /></p>
+        <p>Nossa conta oficial no Instagram é <a href={INSTAGRAM.url} target="_blank" rel="noopener noreferrer" className={link}>{INSTAGRAM.handle}</a>. Desconfie de outros perfis que peçam pagamento em nome da Susanoo.</p>
         <p>Estes termos valem para quem cria uma conta, compra, vende ou usa a plataforma. No pagamento, pedimos o aceite e guardamos a versão aceita, com data e hora.</p>
       </LegalSection>
       <LegalSection title="2. O que a Susanoo oferece">
