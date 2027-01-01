@@ -50,19 +50,19 @@ export default function SusanooOfficialProfile() {
       </div>
 
       <div className="mx-auto w-full max-w-5xl px-4 sm:px-8">
-        <header className="-mt-12 flex flex-wrap items-end justify-between gap-4">
-          <div className="flex items-end gap-4">
-            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-background bg-accent text-white sm:h-28 sm:w-28">
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-4">
+            <div className="relative -mt-12 flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-background bg-accent text-white sm:h-28 sm:w-28">
               {avatar ? <ProgressiveImage src={avatar} alt="Logo da Susanoo" className="h-full w-full object-cover" /> : <ShieldCheck className="h-9 w-9" />}
             </div>
-            <div className="pb-1">
+            <div className="min-w-0 pt-3">
               <h1 className="flex items-center gap-1.5 text-xl font-semibold tracking-tight">
                 Susanoo <BadgeCheck className="h-5 w-5 fill-accent text-background" aria-label="Conta verificada" />
               </h1>
               <p className="text-[13px] text-foreground/60">Conta oficial · {SUPPORT_DISPLAY_NAME}</p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 sm:pt-3">
             <Link href="/chat" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-surface-border px-4 text-[13px] font-medium text-foreground hover:bg-foreground/5">
               <MessageSquareText className="h-3.5 w-3.5" /> Falar com o suporte
             </Link>
