@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/wordmark";
+import { INSTAGRAM } from "@/lib/instagram";
 
 const LINKS = [
+  ["Quem somos", "/quem-somos"],
   ["Como funciona", "/tutorial"],
   ["Modelos de site", "/modelos"],
   ["Planos mensais", "/planos"],
@@ -22,6 +24,7 @@ export function PublicFooter() {
         </div>
         <nav aria-label="Links do rodapé" className="flex max-w-xl flex-wrap gap-x-6 gap-y-3 md:justify-end">
           {LINKS.map(([label, href]) => <Link key={href} href={href} className="transition-colors duration-150 hover:text-foreground">{label}</Link>)}
+          <a href={INSTAGRAM.url} target="_blank" rel="noopener noreferrer" className="transition-colors duration-150 hover:text-foreground">Instagram</a>
         </nav>
       </div>
     </footer>
