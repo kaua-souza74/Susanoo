@@ -11,6 +11,7 @@ import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { playNotificationSound } from "@/lib/utils";
 import { CHAT_ATTACHMENT_MAX_COUNT, validateChatAttachmentBatch } from "@/lib/chat/attachment-validation.mjs";
 import { createMessageWithPrivateAttachments, loadMessageAttachments, type SecureAttachment } from "@/lib/chat/attachments-client";
+import { SupportCallStrip } from "@/components/chat/SupportCallStrip";
 import { ChatNotificationSettings } from "@/components/chat/ChatNotificationSettings";
 import { PrivateAttachmentImage } from "@/components/chat/PrivateAttachmentImage";
 import { chatChannelKey, claimChatNotification, createChatReadFence, mergeChatMessages } from "@/lib/chat/message-sync.mjs";
@@ -931,6 +932,11 @@ function ChatPageContent() {
                                 </AnimatePresence>
                             </div>
                         </div>
+
+                        {/* Conversa com a própria equipe não precisa do botão: ela já participa. */}
+                        {user && (activeChannel.isProject ? activeChannel.developer_id : activeChannel.type === 'dm' && !isAdminUserId(activeChannel.profileId)) ? (
+                            <SupportCallStrip key={activeChannel.id} target={{ id: activeChannel.id, isProject: Boolean(activeChannel.isProject) }} userId={user.id} />
+                        ) : null}
 
                         <div className="chat-inbox-stream custom-scrollbar flex flex-1 flex-col overflow-y-auto px-3 py-4 sm:px-6">
                           <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col">

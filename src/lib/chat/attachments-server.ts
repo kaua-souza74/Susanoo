@@ -4,6 +4,7 @@ import { isUserAdmin } from "@/lib/admin/access";
 import { hasSecondFactor } from "@/lib/admin/mfa";
 import { validateChatAttachmentBytes } from "@/lib/chat/attachment-validation.mjs";
 import { CHAT_ATTACHMENT_BUCKET } from "./attachments-constants";
+import { adminMayReadChat, adminMayReadProject, openSupportCalls } from "./support-access";
 
 export { CHAT_ATTACHMENT_BUCKET };
 export const CHAT_ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
@@ -30,7 +31,7 @@ export async function authenticateAttachmentRequest(request: Request): Promise<{
   const { data, error } = await auth.auth.getUser(token);
   if (error || !data.user) throw new AttachmentRequestError("Sessão inválida.", 401);
   if (data.user.is_anonymous) throw new AttachmentRequestError("Uma conta autenticada é necessária.", 401);
-  // Contas de admin enxergam tudo por estas rotas: só valem com a verificação em duas etapas.
+  // Contas de admin têm acesso ampliado por estas rotas: só valem com a verificação em duas etapas.
   if (isUserAdmin(data.user) && !hasSecondFactor(token)) throw new AttachmentRequestError("Confirme a verificação em duas etapas no painel administrativo.", 403);
   return { user: data.user, token, service: getAttachmentServiceClient() };
 }
@@ -40,18 +41,19 @@ export async function assertMessageAccess(service: SupabaseClient, user: User, m
   const { data: message, error } = await service.from("messages").select("id,user_id,chat_id,project_id").eq("id", messageId).maybeSingle();
   if (error) throw new Error(`Could not load message authorization context: ${error.message}`);
   if (!message || Boolean(message.chat_id) === Boolean(message.project_id)) throw new AttachmentRequestError("Mensagem indisponível.", 404);
-  if (isUserAdmin(user)) return message;
+  const admin = isUserAdmin(user);
+  const calls = admin ? await openSupportCalls(service) : [];
   if (message.chat_id) {
     const { data: chat, error: chatError } = await service.from("chats").select("id,type,user_id,participants").eq("id", message.chat_id).maybeSingle();
     if (chatError) throw new Error(`Could not load chat authorization context: ${chatError.message}`);
     const members = Array.isArray(chat?.participants) ? chat.participants : [];
-    if (!chat || !(members.includes(user.id) || chat.user_id === user.id)) {
+    if (!chat || !(members.includes(user.id) || chat.user_id === user.id || (admin && adminMayReadChat(chat, user.id, calls)))) {
       throw new AttachmentRequestError("Sem acesso a esta conversa.", 403);
     }
   } else {
     const { data: project, error: projectError } = await service.from("projects").select("id,client_id,developer_id").eq("id", message.project_id).maybeSingle();
     if (projectError) throw new Error(`Could not load project authorization context: ${projectError.message}`);
-    if (!project || (project.client_id !== user.id && project.developer_id !== user.id)) {
+    if (!project || (project.client_id !== user.id && project.developer_id !== user.id && !(admin && adminMayReadProject(project, user.id, calls)))) {
       throw new AttachmentRequestError("Sem acesso a este projeto.", 403);
     }
   }
@@ -65,7 +67,8 @@ export async function assertMessagesAccess(service: SupabaseClient, user: User, 
   if (!messages || messages.length !== new Set(messageIds).size) throw new AttachmentRequestError("Anexo indisponível.", 404);
   const invalidContext = messages.some(message => Boolean(message.chat_id) === Boolean(message.project_id));
   if (invalidContext) throw new AttachmentRequestError("Anexo indisponível.", 404);
-  if (isUserAdmin(user)) return messages;
+  const admin = isUserAdmin(user);
+  const calls = admin ? await openSupportCalls(service) : [];
   const chatIds = messages.flatMap(message => message.chat_id ? [message.chat_id] : []);
   const projectIds = messages.flatMap(message => message.project_id ? [message.project_id] : []);
   const [chatsResult, projectsResult] = await Promise.all([
@@ -80,10 +83,10 @@ export async function assertMessagesAccess(service: SupabaseClient, user: User, 
     if (message.chat_id) {
       const chat = chats.get(message.chat_id);
       const members = Array.isArray(chat?.participants) ? chat.participants : [];
-      if (!chat || !(members.includes(user.id) || chat.user_id === user.id)) throw new AttachmentRequestError("Sem acesso a este anexo.", 403);
+      if (!chat || !(members.includes(user.id) || chat.user_id === user.id || (admin && adminMayReadChat(chat, user.id, calls)))) throw new AttachmentRequestError("Sem acesso a este anexo.", 403);
     } else {
       const project = projects.get(message.project_id);
-      if (!project || (project.client_id !== user.id && project.developer_id !== user.id)) throw new AttachmentRequestError("Sem acesso a este anexo.", 403);
+      if (!project || (project.client_id !== user.id && project.developer_id !== user.id && !(admin && adminMayReadProject(project, user.id, calls)))) throw new AttachmentRequestError("Sem acesso a este anexo.", 403);
     }
   }
   return messages;

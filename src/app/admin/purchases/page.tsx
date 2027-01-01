@@ -1,5 +1,6 @@
 "use client";
 
+import { RefundRequests } from "@/components/admin/RefundRequests";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, ChevronDown, Copy, CreditCard, Loader2, QrCode, Receipt, Search } from "lucide-react";
@@ -110,6 +111,8 @@ export default function AdminPurchasesPage() {
           </label>
           <SelectMenu value={status} onChange={(v) => { setStatus(v); setPage(0); }} options={STATUS_OPTIONS} ariaLabel="Filtrar por status" className="sm:w-52" />
         </div>
+
+        <RefundRequests />
 
         {error && <p role="alert" className="mb-4 rounded-xl border border-red-500/30 p-4 text-sm text-red-400">{error}</p>}
 

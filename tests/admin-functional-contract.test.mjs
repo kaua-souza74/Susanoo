@@ -28,7 +28,7 @@ registerHooks({
         if(key==='synthetic-service')s.privileged++;
         return {auth:{async getUser(token){return {data:{user: token==='h.eyJhYWwiOiJhYWwyIn0.s'?{id:'11111111-1111-4111-8111-111111111111',app_metadata:{is_admin:true}}:token==='forged'?{id:'${developer}',user_metadata:{is_admin:true}}:null},error:null}}},
           from(table){const q={filters:[],changes:null,
-            select(columns){s.selections.push([table,columns]);return this},eq(k,v){this.filters.push([k,v]);return this},order(){return this},
+            select(columns){s.selections.push([table,columns]);return this},eq(k,v){this.filters.push([k,v]);return this},order(){return this},is(){return this},gt(){return this},
             upsert(value){this.changes=value;return this},update(value){this.changes=value;return this},
             result(){if(s.fail===table)return {data:null,error:{code:'42501'}};
               if(this.changes){s.writes.push([table,this.changes]);s.tables[table]=[{...(s.tables[table]?.[0]??{}),...this.changes}]}
@@ -56,7 +56,7 @@ beforeEach(()=>{
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="synthetic-public";
   process.env.SUPABASE_SECRET_KEY="synthetic-service";
   globalThis.__adminFunctional={privileged:0,selections:[],writes:[],storage:[],downloads:[],fail:null,storageFail:null,storageError:"permission denied",tables:{
-    profiles:[{id:developer,role:"developer"}],projects:[{id:project}],chats:[{id:project,name:"Synthetic conversation"}],marketplace_seller_authorizations:[],
+    profiles:[{id:developer,role:"developer"}],projects:[{id:project}],chats:[{id:project,name:"Synthetic conversation",type:"support"},{id:developer,name:"Particular",type:"dm",user_id:project,participants:[project,developer]}],support_calls:[],marketplace_seller_authorizations:[],
   },files:{project_files:[{id:"legacy",name:"index.html"},{id:"cover",name:"cover.png"}],project_files_private:[{id:"new",name:"index.html"}]}};
 });
 for(const token of [null,"forged","expired"]) test(`functional admin endpoints reject ${token??"anonymous"} before creating a privileged client`,async()=>{
@@ -66,7 +66,12 @@ for(const token of [null,"forged","expired"]) test(`functional admin endpoints r
   assert.equal(globalThis.__adminFunctional.privileged,0);
 });
 test("trusted administrator lists chats; backend failure remains an explicit failure",async()=>{
-  assert.equal((await chats(req('/api/admin/chat'))).status,200);
+  const ids=async()=>(await (await chats(req('/api/admin/chat'))).json()).chats.map(chat=>chat.id);
+  assert.deepEqual(await ids(),[project],'conversa particular fica de fora');
+  globalThis.__adminFunctional.tables.support_calls=[{chat_id:developer}];
+  assert.deepEqual(await ids(),[project,developer],'aparece quando chamam a Susanoo');
+  globalThis.__adminFunctional.fail="support_calls";
+  assert.equal((await chats(req('/api/admin/chat'))).status,500);
   globalThis.__adminFunctional.fail="chats";
   assert.equal((await chats(req('/api/admin/chat'))).status,503);
 });

@@ -1,2 +1,2 @@
-export const DEVELOPER_AGREEMENT_VERSION = "dev-marketplace-v1-2026-12-09";
+export const DEVELOPER_AGREEMENT_VERSION = "dev-marketplace-v2-2026-12-31";
 

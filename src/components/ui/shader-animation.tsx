@@ -2,8 +2,11 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { useMotionPreferences } from "@/components/motion-preferences";
 
 export function ShaderAnimation() {
+  // Só o modo escolhido na Susanoo decide; o ajuste de animação do sistema não congela o fundo.
+  const { lite } = useMotionPreferences();
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<{
     camera: THREE.Camera;
@@ -90,10 +93,9 @@ export function ShaderAnimation() {
     onWindowResize();
     window.addEventListener("resize", onWindowResize, false);
 
-    // Animation loop. Pausa quando o hero sai da tela e não anima se o usuário pede movimento reduzido.
+    // Animation loop. Pausa quando o hero sai da tela e fica parado nos modos Equilibrado e Desempenho.
     let frame = 0;
     let running = false;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const render = () => {
       uniforms.time.value += 0.05;
@@ -117,7 +119,7 @@ export function ShaderAnimation() {
     };
 
     const visibilityObserver = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && !reduceMotion) start();
+      if (entry.isIntersecting && !lite) start();
       else stop();
     });
     visibilityObserver.observe(container);
@@ -131,8 +133,8 @@ export function ShaderAnimation() {
       animationId: 0,
     };
 
-    // Quadro único para movimento reduzido; senão a animação roda enquanto estiver visível.
-    if (reduceMotion) render();
+    // Quadro único nos modos leves; senão a animação roda enquanto estiver visível.
+    if (lite) render();
 
     // Cleanup function
     return () => {
@@ -151,7 +153,7 @@ export function ShaderAnimation() {
         material.dispose();
       }
     };
-  }, []);
+  }, [lite]);
 
   return (
     <div

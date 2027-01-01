@@ -9,6 +9,7 @@ import { Accordion } from "@/components/home/Accordion";
 import { LitText } from "@/components/home/LitText";
 import { ProjectStory } from "@/components/home/ProjectStory";
 import { PublicFooter } from "@/components/home/PublicFooter";
+import { PlanCards } from "@/components/plans/PlanCards";
 import { BrowserFrame, PALETTES, SEGMENTS, SitePreview, siteAddress, type Palette, type Segment, type SiteProps } from "@/components/home/SitePreview";
 
 // Three.js só é carregado no navegador, fora do HTML inicial da home.
@@ -27,7 +28,7 @@ const FAQ = [
   },
   {
     q: "Preciso ter domínio e hospedagem?",
-    a: "Não para começar. No site sob medida, colocamos o site no ar no seu domínio na etapa de publicação. O que está incluído de domínio e hospedagem fica combinado no plano, antes de você aprovar.",
+    a: "Não para começar. Você pode assinar um plano mensal, a partir de R$ 39,99, e a Susanoo cuida da hospedagem. No plano Completo, o domínio também está incluído. Sem plano, você recebe os arquivos e hospeda onde preferir.",
   },
   {
     q: "Como acompanho meu projeto?",
@@ -218,6 +219,16 @@ export default function Home() {
       </section>
 
       <Paths {...site} />
+
+      <section className="px-5 py-20 md:px-8 md:py-28">
+        <div className="mx-auto max-w-7xl">
+          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+            <h2 className={`${heading} max-w-3xl`}>Depois de pronto, a gente cuida.</h2>
+            <p className="max-w-xs text-foreground/70">Plano mensal opcional, sem fidelidade. <Link href="/planos" className="font-semibold text-foreground underline underline-offset-4">Ver as regras</Link></p>
+          </div>
+          <div className="mt-12"><PlanCards /></div>
+        </div>
+      </section>
 
       <section className="px-5 py-20 md:px-8 md:py-28">
         <div className="mx-auto grid max-w-7xl gap-12 lg:grid-cols-[0.7fr_1fr]">

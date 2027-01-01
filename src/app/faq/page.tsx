@@ -19,6 +19,14 @@ const FAQ_ITEMS = [
         a: "Você pode pagar por Pix ou cartão de crédito. No checkout, aparecem as opções de parcelamento disponíveis. A confirmação do Pix libera o projeto automaticamente."
       },
       {
+        q: "Posso desistir e pedir reembolso?",
+        a: "Sim. Você tem 7 dias, contados da compra ou do recebimento do site, para desistir e receber tudo de volta, sem explicar o motivo. Peça em Minhas compras, no botão 'Pedir reembolso'. Depois desse prazo, ainda há reembolso se o site não for entregue, for diferente do combinado ou tiver um erro não corrigido."
+      },
+      {
+        q: "Posso pagar o desenvolvedor por fora?",
+        a: "Não faça isso. Vendas e pagamentos fora da Susanoo não têm reembolso, garantia nem suporte da nossa equipe. Se alguém pedir pagamento por fora, toque em 'Chamar a Susanoo' no chat."
+      },
+      {
         q: "Qual é a diferença entre template, site pronto e projeto sob medida?",
         a: "Um template é uma base que pode ser personalizada. Um site pronto já foi criado e pode ser adquirido como está. No projeto sob medida, você conversa com um profissional para criar um site alinhado ao que seu negócio precisa."
       }
@@ -30,6 +38,10 @@ const FAQ_ITEMS = [
       {
         q: "Como converso com o profissional do meu projeto?",
         a: "Abra o Chat no painel do cliente para enviar uma mensagem ao profissional responsável. Você também pode conhecer profissionais pela seção 'Profissionais'."
+      },
+      {
+        q: "A Susanoo lê minhas conversas?",
+        a: "Sua conversa com o desenvolvedor é particular. A equipe só passa a ver o chat se um de vocês tocar em 'Chamar a Susanoo'. Aí ela lê a conversa, responde e ajuda a resolver. O outro lado é avisado, e quem chamou pode encerrar quando quiser. O chat de suporte é sempre atendido pela equipe."
       },
       {
         q: "Como acompanho as tarefas do meu site?",
@@ -49,8 +61,12 @@ const FAQ_ITEMS = [
         a: "O site pode ser estruturado com boas práticas de SEO, como títulos claros e conteúdo organizado. Isso ajuda o Google a entender suas páginas, mas não garante uma posição específica. O resultado também depende do conteúdo, da concorrência e de outros fatores."
       },
       {
+        q: "Quem cuida da hospedagem e do domínio?",
+        a: "Você escolhe. Com um plano mensal, a partir de R$ 39,99, a Susanoo cuida da hospedagem. O plano Completo, de R$ 59,99, também inclui o domínio no seu nome. Não há fidelidade. Sem plano, você recebe os arquivos e hospeda onde preferir."
+      },
+      {
         q: "Por quanto tempo posso pedir ajuda depois da publicação?",
-        a: "Você tem 7 dias após a entrega para pedir suporte técnico e ajuda com dúvidas ou ajustes iniciais, sem custo adicional."
+        a: "Você tem 7 dias após a entrega para pedir suporte técnico e ajuda com dúvidas ou ajustes iniciais, sem custo adicional. Erros do site são corrigidos de graça durante a garantia."
       }
     ]
   }

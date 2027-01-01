@@ -1,8 +1,11 @@
 "use client";
 import { ProgressiveImage } from "@/components/ui/progressive-image";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { ProjectFeedbackDialog, templateIdOf } from "@/components/workspace/ProjectFeedbackDialog";
+import { BuyerGuide } from "@/components/workspace/BuyerGuide";
+import { MyPlanCard } from "@/components/workspace/MyPlanCard";
+import { RefundDialog } from "@/components/workspace/RefundDialog";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight, ExternalLink, MessageSquareText, PenLine, Search, ShoppingBag } from "lucide-react";
 import Link from "next/link";
@@ -11,6 +14,8 @@ import { emptyTaskProgress, loadTaskProgress, WORK_ITEMS_RLS_ENABLED, WORK_ITEMS
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { isProjectCancelled } from "@/lib/project-stage";
 import { PROCESS_STAGES, SupportCard, formatDate, stageIndexFor } from "@/components/workspace/ProjectAside";
+
+const GUIDE_SEEN_KEY = "susanoo:buyer-guide-seen";
 
 export default function MyPurchasesPage() {
     const [projects, setProjects] = useState<any[]>([]);
@@ -26,6 +31,20 @@ export default function MyPurchasesPage() {
     const [rated, setRated] = useState<Set<string>>(new Set());
     const [rating, setRating] = useState<{ id: string; name: string; description?: string | null; developer_id?: string | null } | null>(null);
     const [now] = useState(() => Date.now());
+    // O guia abre sozinho até a pessoa fechar uma vez; depois fica a um clique.
+    const [guideOpen, setGuideOpen] = useState(false);
+    const [refundOpen, setRefundOpen] = useState(false);
+    const closeRefund = useCallback(() => setRefundOpen(false), []);
+    useEffect(() => {
+        queueMicrotask(() => {
+            try { setGuideOpen(window.localStorage.getItem(GUIDE_SEEN_KEY) !== "1"); } catch { setGuideOpen(true); }
+            if (new URLSearchParams(window.location.search).get("reembolso") === "1") setRefundOpen(true);
+        });
+    }, []);
+    const toggleGuide = () => {
+        if (guideOpen) try { window.localStorage.setItem(GUIDE_SEEN_KEY, "1"); } catch { /* sem armazenamento, o guia só abre de novo */ }
+        setGuideOpen(!guideOpen);
+    };
     useEffect(() => {
         let active = true;
         supabase.from("service_feedback").select("project_id").then(({ data }) => {
@@ -133,6 +152,8 @@ export default function MyPurchasesPage() {
     const ctaHref = isDeveloper ? "/dashboard" : "/marketplace";
     const featured = projects.find(p => !p.deploy_url && !isProjectCancelled(p)) ?? projects.find(p => !isProjectCancelled(p)) ?? null;
 
+    const activeProjects = projects.filter(p => !isProjectCancelled(p));
+
     return (
         <MotionConfig>
         <div className="custom-scrollbar w-full flex-1 overflow-y-auto bg-background px-4 pb-24 pt-8 text-foreground sm:px-8 md:pt-10">
@@ -237,6 +258,20 @@ export default function MyPurchasesPage() {
                         <SupportCard compact />
                     </div>
                 )}
+
+                {projects.length > 0 && (
+                    <section aria-label="Guia da sua compra" className="mt-4 rounded-xl border border-surface-border px-5 py-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <h2 className="text-sm font-semibold">Como aproveitar sua compra</h2>
+                            <div className="flex gap-2">
+                                {!guideOpen && activeProjects.length > 0 && <button type="button" onClick={() => setRefundOpen(true)} className="h-8 rounded-lg px-3 text-[13px] text-foreground/70 hover:bg-foreground/5 hover:text-foreground">Pedir reembolso</button>}
+                                <button type="button" onClick={toggleGuide} aria-expanded={guideOpen} className="h-8 rounded-lg px-3 text-[13px] ring-1 ring-surface-border hover:bg-foreground/5">{guideOpen ? "Entendi, fechar" : "Ver o guia"}</button>
+                            </div>
+                        </div>
+                        {guideOpen && <div className="mt-5 pb-1"><BuyerGuide projectId={featured?.id} onRefund={activeProjects.length > 0 ? () => setRefundOpen(true) : undefined} /></div>}
+                    </section>
+                )}
+                {activeProjects.length > 0 && <div className="mt-4"><MyPlanCard projects={activeProjects} /></div>}
 
                 {projects.length > 0 && (
                     <div className="mt-10 flex flex-col gap-3 border-b border-surface-border sm:flex-row sm:items-end sm:justify-between">
@@ -359,6 +394,7 @@ export default function MyPurchasesPage() {
                         </AnimatePresence>
                     </motion.ul>
                 )}
+                {refundOpen && activeProjects.length > 0 && <RefundDialog projects={activeProjects} onClose={closeRefund} />}
                 {rating && <ProjectFeedbackDialog project={rating} open onClose={() => setRating(null)} onSent={() => { setRated((set) => new Set(set).add(rating.id)); setRating(null); }} />}
             </div>
         </div>

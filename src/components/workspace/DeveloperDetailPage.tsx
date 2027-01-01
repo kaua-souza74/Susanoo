@@ -133,12 +133,12 @@ export default function DeveloperProfilePage({ params }: { params: Promise<{ id:
             </div>
 
             <div className="mx-auto w-full max-w-5xl px-4 sm:px-8">
-                <motion.header initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="-mt-12 flex flex-wrap items-end justify-between gap-4">
-                    <div className="flex items-end gap-4">
-                        <div className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-background bg-foreground/10 sm:h-28 sm:w-28">
-                            {avatar ? <ProgressiveImage src={avatar} alt={`Foto de ${name}`} className="h-full w-full object-cover" /> : <span className="text-2xl font-medium text-white/80">{initials}</span>}
+                <motion.header initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="flex min-w-0 items-start gap-4">
+                        <div className="relative -mt-12 flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-background bg-[color-mix(in_srgb,var(--foreground)_12%,var(--background))] sm:h-28 sm:w-28">
+                            {avatar ? <ProgressiveImage src={avatar} alt={`Foto de ${name}`} className="h-full w-full object-cover" /> : <span className="text-2xl font-medium text-foreground/80">{initials}</span>}
                         </div>
-                        <div className="min-w-0 pb-1">
+                        <div className="min-w-0 pt-3">
                             <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-[-0.02em]">
                                 <span className="truncate">{name}</span>
                                 {dev.verified && <BadgeCheck className="h-5 w-5 shrink-0 text-accent" aria-label="Perfil verificado" />}
@@ -155,7 +155,7 @@ export default function DeveloperProfilePage({ params }: { params: Promise<{ id:
                             </p>
                         </div>
                     </div>
-                    <div className="flex gap-2 pb-1">
+                    <div className="flex gap-2 sm:pt-3">
                         <button onClick={scrollToReviews} className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] ring-1 ring-surface-border transition-colors hover:bg-foreground/5">
                             <Star className="h-3.5 w-3.5" /> Avaliar
                         </button>

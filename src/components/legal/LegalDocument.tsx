@@ -4,6 +4,7 @@ import { BackButton } from "@/components/BackButton";
 import { PublicFooter } from "@/components/home/PublicFooter";
 import { LEGAL_OPERATOR } from "@/lib/legal-operator";
 import { LegalToc, type TocItem } from "./LegalToc";
+import { PrintButton } from "./PrintButton";
 
 const documents = [
   ["Termos de serviço", "/termos"],
@@ -46,15 +47,13 @@ export function LegalDocument({ title, summary, updated, path, children }: {
                 {label}
               </Link>
             ))}
+            <PrintButton />
           </nav>
         </header>
         <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-16">
           <aside><LegalToc items={items} /></aside>
           <article className="max-w-[68ch]">
-            <p className="rounded-2xl bg-foreground/[0.05] p-5 text-sm leading-relaxed text-foreground/75">
-              <strong className="font-semibold text-foreground">Versão preliminar.</strong> Este texto ainda passará por revisão jurídica, e os dados marcados como “a definir” serão completados.
-            </p>
-            <div className="mt-12 space-y-14 text-base leading-[1.75] text-foreground/75">{children}</div>
+            <div className="space-y-14 text-base leading-[1.75] text-foreground/75">{children}</div>
           </article>
         </div>
       </main>
@@ -80,7 +79,14 @@ export function LegalOperator() {
   return <strong>{LEGAL_OPERATOR.name}{LEGAL_OPERATOR.cpf ? <>, CPF <span className="whitespace-nowrap">{LEGAL_OPERATOR.cpf}</span></> : null}</strong>;
 }
 
-/** Dado que o responsável ainda não informou. */
-export function LegalPending() {
-  return <span className="whitespace-nowrap rounded-md bg-foreground/10 px-1.5 py-0.5 text-[0.9em] text-foreground">a definir</span>;
+/** Endereço e e-mail do responsável, quando configurados, e o canal que sempre existe: o chat. */
+export function LegalContact() {
+  const { address, email } = LEGAL_OPERATOR;
+  return (
+    <>
+      {address ? <>Endereço: <strong>{address}</strong>. </> : null}
+      Fale com a gente pelo <Link href="/chat" className="font-semibold text-foreground underline underline-offset-4">chat de suporte</Link>
+      {email ? <> ou pelo e-mail <a href={`mailto:${email}`} className="font-semibold text-foreground underline underline-offset-4">{email}</a></> : null}.
+    </>
+  );
 }

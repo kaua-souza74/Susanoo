@@ -88,18 +88,18 @@ function MemberProfileView({ id }: { id: string }) {
       </div>
 
       <div className="mx-auto w-full max-w-3xl px-4 sm:px-8">
-        <header className="-mt-12 flex flex-wrap items-end justify-between gap-4">
-          <div className="flex items-end gap-4">
-            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-background bg-foreground/10">
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-4">
+            <div className="relative -mt-12 flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-background bg-[color-mix(in_srgb,var(--foreground)_12%,var(--background))]">
               {avatar ? <ProgressiveImage src={avatar} alt={`Foto de ${name}`} className="h-full w-full object-cover" /> : <span className="text-2xl font-medium text-foreground/70">{initials}</span>}
             </div>
-            <div className="pb-1">
+            <div className="min-w-0 pt-3">
               <h1 className="text-xl font-semibold tracking-tight">{name}</h1>
               <p className="text-[13px] text-foreground/60">{roleLabel}</p>
             </div>
           </div>
           {profile.role === "developer" && viewerIsClient ? (
-            <Link href={`/developers/${profile.id}`} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-foreground px-4 text-[13px] font-medium text-background">
+            <Link href={`/developers/${profile.id}`} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-foreground px-4 text-[13px] font-medium text-background sm:mt-3">
               Perfil profissional <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           ) : null}

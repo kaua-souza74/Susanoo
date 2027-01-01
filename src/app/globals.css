@@ -647,3 +647,9 @@ html[data-perf="performance"] *::after {
   animation: team-border 6s linear infinite;
 }
 @keyframes team-border { to { --team-angle: 360deg; } }
+
+/* No papel, texto escuro em fundo branco, mesmo com o tema escuro ligado. */
+@media print {
+  :root, html.dark { --background: #fff; --foreground: #111; --surface-border: #ccc; }
+  nav, footer, aside { display: none !important; }
+}

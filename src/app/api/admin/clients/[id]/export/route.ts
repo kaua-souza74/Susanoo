@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authorizeAdminRequest, getAdminServiceClient, isValidUUID } from "@/lib/admin/server";
+import { adminMayReadChat, adminMayReadProject, openSupportCalls } from "@/lib/chat/support-access";
 
 /** Tabelas com dados da pessoa e a coluna que aponta para ela. */
 const SOURCES: Array<[table: string, column: string]> = [
@@ -30,6 +31,7 @@ const SOURCES: Array<[table: string, column: string]> = [
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const auth = await authorizeAdminRequest(request);
   if (!auth.authorized || auth.response) return auth.response;
+  const adminId = auth.userId!;
 
   const { id } = await context.params;
   if (!isValidUUID(id)) return NextResponse.json({ error: "Conta inválida" }, { status: 400 });
@@ -49,6 +51,29 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     if (rows?.length) data[`${table} (${column})`] = rows;
   }
 
+  // A cópia passa pelas mãos da equipe: conversa particular só entra se a Susanoo foi chamada nela.
+  const key = "messages (user_id)";
+  const messages = (data[key] ?? []) as { chat_id: string | null; project_id: string | null }[];
+  let privateMessages = 0;
+  if (messages.length) {
+    try {
+      const [calls, chats, projects] = await Promise.all([
+        openSupportCalls(db),
+        db.from("chats").select("id,type,user_id,participants").in("id", [...new Set(messages.flatMap((m) => m.chat_id ?? []))]),
+        db.from("projects").select("id,client_id,developer_id").in("id", [...new Set(messages.flatMap((m) => m.project_id ?? []))]),
+      ]);
+      if (chats.error || projects.error) throw new Error("conversation lookup failed");
+      const allowed = new Set([
+        ...chats.data.filter((chat) => adminMayReadChat(chat, adminId, calls)).map((chat) => chat.id),
+        ...projects.data.filter((project) => adminMayReadProject(project, adminId, calls)).map((project) => project.id),
+      ]);
+      data[key] = messages.filter((m) => allowed.has((m.chat_id ?? m.project_id) as string));
+      privateMessages = messages.length - data[key].length;
+    } catch {
+      return NextResponse.json({ error: "Não foi possível separar as conversas particulares." }, { status: 503 });
+    }
+  }
+
   const body = {
     gerado_em: new Date().toISOString(),
     conta: {
@@ -60,6 +85,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     },
     perfil: profile ?? null,
     dados: data,
+    ...(privateMessages ? { conversas_particulares: `${privateMessages} mensagem(ns) em conversas que a equipe não lê. A pessoa vê todas no próprio chat.` } : {}),
   };
 
   return new NextResponse(JSON.stringify(body, null, 2), {

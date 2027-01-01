@@ -86,10 +86,15 @@ Formulário curto antes da análise:
 
 A equipe aprova ou recusa no painel, com o motivo.
 
+## Decidido em 31/12/2026
+
+- Ajustes não usados **não** passam para o mês seguinte.
+- **Sem fidelidade e sem multa.** No plano Completo, quem sai antes de 12 meses paga só a parte do domínio que a Susanoo adiantou (proporcional aos meses que faltam).
+- Quem não assina plano recebe os arquivos e hospeda por conta própria.
+- **Reembolso total em até 7 dias** da compra ou do recebimento, pedido em Minhas compras. Depois disso, só por não entrega, diferença do combinado ou erro não corrigido.
+- A equipe só lê a conversa entre cliente e desenvolvedor quando um deles toca em "Chamar a Susanoo".
+
 ## Para decidir
 
-- Se os ajustes não usados acumulam para o mês seguinte (sugestão: não).
-- Se o plano Completo tem mínimo de 12 meses, por causa do custo do domínio (sugestão: sim).
-- Como fica a hospedagem de quem não assina nenhum plano mensal.
 - Se a hospedagem gratuita fica na conta do cliente ou da Susanoo.
 - O número de vendas e a nota do selo Verificado.

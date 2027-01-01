@@ -1,5 +1,6 @@
 "use client";
 
+import { BuyerGuide } from "@/components/workspace/BuyerGuide";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
@@ -447,6 +448,11 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
                     </div>
                   </div>
 
+                  <section className="mt-10">
+                    <h3 className="mb-5 text-lg font-semibold">O que você pode fazer agora</h3>
+                    <BuyerGuide projectId={projectIds[0]} />
+                  </section>
+
                   <div className="mt-10">
                     <p className="text-[13px] text-foreground/60">Próximas etapas</p>
                     <ol className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-5">
@@ -527,7 +533,7 @@ export function MarketplaceSimulationCheckout({ payment }: { payment?: RealPayme
 
                 <div className="space-y-2.5 border-t border-surface-border bg-background/40 p-5">
                   <MercadoPagoBadge />
-                  <span className="flex items-center gap-1.5 text-xs text-foreground/60"><RotateCcw className="h-3 w-3" /> 7 dias de suporte</span>
+                  <span className="flex items-center gap-1.5 text-xs text-foreground/60"><RotateCcw className="h-3 w-3" /> 7 dias para desistir, com reembolso total</span>
                   <span className="flex items-center gap-1.5 text-xs text-foreground/60"><MessageSquareText className="h-3 w-3" /> Suporte pelo chat durante todo o projeto</span>
                 </div>
               </motion.div>
@@ -547,7 +553,8 @@ function TermsCheckbox({ checked, onChange }: { checked: boolean; onChange: (che
       <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="peer sr-only" />
       <span aria-hidden="true" className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-foreground/40 text-transparent transition-colors peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background"><Check className="h-3.5 w-3.5" /></span>
       <span>
-        Li e aceito os <Link href="/termos" target="_blank" className={link}>Termos de Serviço</Link> e a <Link href="/privacidade" target="_blank" className={link}>Política de Privacidade</Link>.
+        Li e aceito os <Link href="/termos" target="_blank" className={link}>Termos de Serviço</Link> e a <Link href="/privacidade" target="_blank" className={link}>Política de Privacidade</Link>. Tenho 18 anos ou mais, ou tenho 16 ou 17 e a autorização de um responsável para esta compra.
+        <span className="mt-2 block text-foreground/65">Em resumo: você pode desistir em até 7 dias e receber tudo de volta. Depois da entrega, são 7 dias de ajustes grátis e correção de erros sem custo. Hospedagem e domínio não estão incluídos no preço do site. Pagamentos feitos fora da Susanoo não têm essas proteções.</span>
       </span>
     </label>
   );
